@@ -1,0 +1,61 @@
+import { useMemo, useState } from 'react'
+import { legalAbilities, legalMoves, snapshot } from '../engine/notchess'
+import type { Action, Color, Move, Promotion, Result, Setup, Square } from '../engine/types'
+
+/** Online mode: the server owns the move list; actions are sent, not applied locally. */
+export interface Online { actions: Action[]; color: Color; result?: Result; send(action: Action, ply: number): void }
+
+export function useChessGame(setup: Setup, online?: Online) {
+  const [local, setLocal] = useState<Action[]>([])
+  const moves = online?.actions ?? local
+  const [inspected, setInspected] = useState<Square>()
+  const [picks, setPicks] = useState<Square[]>() // set while aiming an ability
+  const [ending, setEnding] = useState<Result>() // resignation, agreement, claimed draw
+  const [selected, setSelected] = useState<Square>()
+  const [pending, setPending] = useState<Move>() // awaiting promotion choice
+
+  const state = useMemo(() => snapshot(moves, setup), [moves, setup])
+  const result = state.result ?? online?.result ?? ending
+  const targets = useMemo(() => (selected && !picks ? legalMoves(moves, selected, setup) : []), [moves, selected, setup, picks])
+  const abilities = useMemo(() => (selected ? legalAbilities(moves, selected, setup) : []), [moves, selected, setup])
+  const aim = picks ? abilities.filter((a) => picks.every((s, i) => a.picks[i] === s)).map((a) => a.picks[picks.length]) : []
+
+  const commit = (move: Action) => {
+    setPicks(undefined)
+    setInspected(undefined)
+    if (online) online.send(move, moves.length)
+    else setLocal([...moves, move])
+    setSelected(undefined)
+    setPending(undefined)
+  }
+
+  return {
+    ...state, result, selected, targets, pending, inspected, picks, aim, abilities,
+    activate: () => setPicks(picks ? undefined : []),
+    select(square: Square) {
+      if (pending) return
+      if (picks && selected) {
+        if (!aim.includes(square)) return setPicks(undefined)
+        const next = [...picks, square]
+        const done = abilities.find((a) => a.picks.join() === next.join())
+        return done ? commit(done) : setPicks(next)
+      }
+      setInspected(square)
+      if (result) return
+      if (online && state.turn !== online.color) return setSelected(undefined)
+      const target = targets.find((t) => t.to === square)
+      if (selected && target) {
+        if (target.promotion) setPending({ from: selected, to: square })
+        else commit({ from: selected, to: square })
+        return
+      }
+      const own = state.pieces.some((p) => p.square === square && p.color === state.turn)
+      setSelected(own && square !== selected ? square : undefined)
+    },
+    promote: (promotion: Promotion) => pending && commit({ ...pending, promotion }),
+    cancelPromotion: () => { setPending(undefined); setSelected(undefined) },
+    end(next: Result) { setEnding(next); setSelected(undefined); setPicks(undefined) },
+    resign(color: Color) { this.end({ winner: color === 'w' ? 'b' : 'w', reason: 'resignation' }) },
+    reset() { setLocal([]); setEnding(undefined); setSelected(undefined); setPending(undefined); setPicks(undefined); setInspected(undefined) },
+  }
+}

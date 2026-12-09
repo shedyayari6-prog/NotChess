@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+@theme {
+  --color-purple: #9333ea;
+  --color-purple-dark: #581c87;
+  --color-gold: #facc15;
+  --color-bg: #101014;
+  --color-surface: #1a1922;
+  --color-text: #f8fafc;
+  --font-display: "Alegreya", Georgia, serif;
+  --font-sans: "Alegreya Sans", system-ui, sans-serif;
+}
+
+body { @apply bg-bg font-sans text-text antialiased; }

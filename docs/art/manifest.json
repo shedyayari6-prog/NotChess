@@ -1,0 +1,44 @@
+{
+  "title": "NotChess Art Asset Starter Pack",
+  "source": "Generated concept-art sheet, separated into individual image crops",
+  "image_format": "PNG",
+  "contents": {
+    "standard_pieces": "12 crops: ivory and obsidian King, Queen, Rook, Bishop, Knight, Pawn",
+    "mvp_special_pieces": [
+      "Teleporter",
+      "Guardian",
+      "Dragon",
+      "Phoenix",
+      "Wizard",
+      "Ice Mage"
+    ],
+    "extra_piece_concepts": [
+      "Chronomancer",
+      "Shadow Knight",
+      "Nature Spirit",
+      "Void Bishop",
+      "Storm Rook",
+      "Soul Healer"
+    ],
+    "board_backgrounds": [
+      "classic_board",
+      "arcane_arena",
+      "crystal_realm",
+      "dragons_lair",
+      "celestial_palace",
+      "shadow_realm",
+      "nature_grove",
+      "void_dimension"
+    ],
+    "screen_backgrounds": [
+      "main_menu",
+      "collection",
+      "army_builder",
+      "matchmaking",
+      "profile",
+      "shop"
+    ],
+    "ui": "Category sheets for ranks, rarity, buttons, currency, effects, and miscellaneous icons"
+  },
+  "important_note": "These are concept-art crops from one generated sheet. They are not yet production-ready transparent sprites or precisely separated UI icons. For a production game, redraw/export each piece as a clean transparent PNG or SVG at consistent dimensions, and create board textures without embedded labels."
+}

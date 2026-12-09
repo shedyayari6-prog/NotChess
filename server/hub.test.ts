@@ -1,0 +1,253 @@
+import { readFileSync } from 'node:fs'
+import { PGlite } from '@electric-sql/pglite'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import WebSocket from 'ws'
+import { classicArmy } from '../src/army/rules'
+import type { Db } from './db'
+import { createHub } from './hub'
+
+const pg = new PGlite()
+const db: Db = {
+  query: async (s, p) => (await pg.query(s, p as unknown[])).rows as never,
+  tx: (fn) => pg.transaction((t) => fn(async (s, p) => (await t.query(s, p as unknown[])).rows as never)),
+}
+const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((x) => `00000000-0000-0000-0000-00000000000${x}`)
+let clock = 1_000_000, hub: ReturnType<typeof createHub>, port = 0, open: Client[] = []
+const armyIds: Record<string, string> = {}
+
+class Client {
+  inbox: any[] = []
+  private wake?: () => void
+  constructor(public ws: WebSocket) { ws.on('message', (d) => { this.inbox.push(JSON.parse(String(d))); this.wake?.() }) }
+  static async connect(user: string) {
+    const ws = new WebSocket(`ws://localhost:${port}`)
+    await new Promise((r) => ws.once('open', r))
+    const c = new Client(ws); open.push(c)
+    c.send({ t: 'auth', token: user })
+    await c.next('ready')
+    return c
+  }
+  send(m: unknown) { this.ws.send(JSON.stringify(m)) }
+  close() { this.ws.close() }
+  async next(t: string, pred: (m: any) => boolean = () => true) {
+    const end = Date.now() + 3000
+    for (;;) {
+      const i = this.inbox.findIndex((m) => m.t === t && pred(m))
+      if (i >= 0) return this.inbox.splice(i, 1)[0]
+      if (Date.now() > end) throw new Error(`timeout waiting for ${t}; inbox: ${JSON.stringify(this.inbox)}`)
+      await new Promise<void>((r) => { this.wake = r; setTimeout(r, 50) })
+    }
+  }
+  error = (code: string) => this.next('error', (m) => m.code === code)
+}
+
+async function boot() {
+  hub = createHub({
+    db, now: () => clock, graceMs: 10_000, random: () => 0, noTimers: true,
+    verify: async (t) => (/^0{8}-/.test(t) ? { id: t } : null),
+  })
+  port = await hub.listen(0)
+}
+const tokenOf = (c: string) => c
+
+async function pair(opts: { classic?: boolean; tc?: string; mode?: string; ids?: [string?, string?] } = {}) {
+  const a = await Client.connect(A), b = await Client.connect(B)
+  const base = { t: 'queue', mode: opts.mode ?? 'casual', classic: opts.classic ?? true, tc: opts.tc ?? '5+3' }
+  a.send({ ...base, armyId: opts.ids?.[0] }); await a.next('queued')
+  b.send({ ...base, armyId: opts.ids?.[1] })
+  return { a, b, sa: await a.next('state'), sb: await b.next('state') }
+}
+const play = async (who: Client, others: Client[], ply: number, from: string, to: string) => {
+  who.send({ t: 'move', ply, action: { from, to } })
+  const s = await who.next('state', (m) => m.match.actions.length === ply + 1)
+  for (const o of others) await o.next('state', (m) => m.match.actions.length === ply + 1)
+  return s.match
+}
+
+beforeAll(async () => {
+  await pg.exec(`create role anon; create role authenticated; create role service_role;
+    create schema auth; create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
+    create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+    grant usage on schema auth to anon, authenticated;
+    alter default privileges in schema public grant all on tables to anon, authenticated;`)
+  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches'])
+    await pg.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+  for (const [id, n] of [[A, 'alice'], [B, 'bob'], [C, 'carol'], [D, 'dave']])
+    await pg.exec(`insert into auth.users values ('${id}', '{"username":"${n}"}')`)
+  for (const id of [A, B]) await pg.exec(`insert into player_pieces (player_id, piece_id, quantity, acquisition_source) select '${id}', id, 1, 'test' from pieces where is_special`)
+  const slots = classicArmy(); slots[3] = 'dragon'; slots[5] = 'wizard'
+  for (const [name, owner] of [['A', A], ['B', B], ['C', C]]) {  // C owns no specials; rows are inserted directly
+    armyIds[name] = ((await pg.query<{ id: string }>(`insert into armies (user_id, name) values ($1, 'x') returning id`, [owner])).rows[0]).id
+    await pg.query(`insert into army_slots select $1, pos::int - 1, pid from unnest($2::text[]) with ordinality s(pid, pos)`, [armyIds[name], slots])
+  }
+}, 60_000)
+beforeEach(async () => {
+  clock = 1_000_000
+  await pg.exec(`update matches set status = 'finished', result_reason = 'test' where status = 'active'`)
+  await boot()
+})
+afterEach(async () => { open.forEach((c) => c.ws.terminate()); open = []; await hub.close() })
+
+describe('matches', () => {
+  it('plays a full game between two accounts and stores it', async () => {
+    const { a, b, sa, sb } = await pair({ mode: 'ranked' })
+    expect([sa.match.you, sb.match.you, sa.match.mode]).toEqual(['w', 'b', 'ranked'])
+    expect(sa.match.players.map((p: any) => p.name)).toEqual(['alice', 'bob'])
+    await play(a, [b], 0, 'f2', 'f3'); await play(b, [a], 1, 'e7', 'e5')
+    await play(a, [b], 2, 'g2', 'g4')
+    const end = (await play(b, [a], 3, 'd8', 'h4')).result
+    expect(end).toEqual({ winner: 'b', reason: 'checkmate' })
+    const row = (await db.query<any>(`select status, winner, result_reason, mode from matches order by created_at desc limit 1`))[0]
+    expect(row).toMatchObject({ status: 'finished', winner: 'b', result_reason: 'checkmate', mode: 'ranked' })
+    expect((await db.query(`select 1 from match_moves`)).length).toBeGreaterThanOrEqual(4)
+    a.send({ t: 'move', ply: 4, action: { from: 'a2', to: 'a3' } }); await a.error('no_match')
+  })
+
+  it('handles the queue: cancel, double entry, self-match, separate modes', async () => {
+    const a = await Client.connect(A), a2 = await Client.connect(A), b = await Client.connect(B)
+    const q = { t: 'queue', mode: 'casual', classic: true, tc: '5+3' }
+    a.send(q); await a.next('queued')
+    a2.send(q); await a2.error('already_active')
+    a.send({ t: 'cancel' }); await a.next('cancelled')
+    b.send({ ...q, mode: 'ranked' }); await b.next('queued')
+    a.send(q); await a.next('queued')               // casual and ranked never pair
+    a.close(); await new Promise((r) => setTimeout(r, 100))
+    const c = await Client.connect(C)
+    c.send(q); await c.next('queued')               // A's dead queue entry is gone
+    expect((await (await fetch(`http://localhost:${port}/health`)).json())).toMatchObject({ ok: true, queued: 2 })
+  })
+
+  it('runs private rooms', async () => {
+    const a = await Client.connect(A), b = await Client.connect(B), c = await Client.connect(C)
+    a.send({ t: 'room.create', classic: true, tc: '10+5' })
+    const { code } = await a.next('room')
+    expect(code).toMatch(/^[A-Z2-9]{6}$/)
+    b.send({ t: 'room.join', code: 'ZZZZZZ' }); await b.error('room_not_found')
+    a.send({ t: 'room.join', code }); await a.error('own_room')
+    b.send({ t: 'room.join', code: code.toLowerCase() })
+    const s = await b.next('state')
+    expect([s.match.mode, s.match.tc]).toEqual(['friend', '10+5'])
+    await a.next('state')
+    c.send({ t: 'room.join', code }); await c.error('room_not_found')
+  })
+
+  it('rejects bad, out-of-turn, stale and unauthorized actions', async () => {
+    const { a, b } = await pair()
+    b.send({ t: 'move', ply: 0, action: { from: 'e7', to: 'e5' } }); await b.error('not_your_turn')
+    a.send({ t: 'move', ply: 0, action: { from: 'e2', to: 'e5' } }); await a.error('illegal')
+    a.send({ t: 'move', ply: 0, action: { from: 'e2', to: 'e4', promotion: 'k' } }); await a.error('bad_action')
+    a.send({ t: 'move', ply: 3, action: { from: 'e2', to: 'e4' } }); await a.error('stale')
+    a.send({ t: 'move', ply: 0, action: 'nonsense' }); await a.error('bad_action')
+    const raw = new Client(new WebSocket(`ws://localhost:${port}`)); await new Promise((r) => raw.ws.once('open', r))
+    raw.send({ t: 'move', ply: 0, action: { from: 'e2', to: 'e4' } }); await raw.error('unauthenticated')
+    const c = await Client.connect(C)
+    c.send({ t: 'move', ply: 0, action: { from: 'e2', to: 'e4' } }); await c.error('no_match')
+    const bad = new Client(new WebSocket(`ws://localhost:${port}`)); await new Promise((r) => bad.ws.once('open', r))
+    bad.send({ t: 'auth', token: 'garbage' }); await bad.error('unauthenticated')
+  })
+
+  it('validates armies on the server and applies abilities', async () => {
+    const c = await Client.connect(C), d = await Client.connect(D), stranger = await Client.connect(B)
+    const q = { t: 'queue', mode: 'casual', classic: false, tc: '5+3' }
+    c.send({ ...q, armyId: armyIds.C }); await c.error('army_invalid')          // owns no Wizard or Dragon
+    d.send({ ...q, armyId: 'not-a-uuid' }); await d.error('army_invalid')
+    stranger.send({ ...q, armyId: armyIds.A }); await stranger.error('army_invalid') // someone else's army
+    const { a, b, sa } = await pair({ classic: false, ids: [armyIds.A, armyIds.B] })
+    expect(sa.match.players[0].army[3]).toBe('dragon')
+    expect(Object.values(sa.match.setup.specials)).toContain('wizard')
+    for (const action of [{ from: 'f1', picks: ['e1', 'e2'] }, { from: 'a1', picks: ['a2', 'a3'] }, { from: 'f1', picks: ['a2', 'a4'] }]) {
+      a.send({ t: 'move', ply: 0, action }); await a.error('illegal')
+    }
+    a.send({ t: 'move', ply: 0, action: { from: 'f1', picks: ['a2', 'a3'] } })
+    const s = await b.next('state', (m) => m.match.actions.length === 1)
+    expect(s.match.actions[0].picks).toEqual(['a2', 'a3'])
+  })
+
+  it('keeps authoritative clocks with increment, flagging and no client input', async () => {
+    const { a, b } = await pair()
+    clock += 10_000
+    const m1 = await play(a, [b], 0, 'e2', 'e4')
+    expect([m1.clock.w, m1.clock.b, m1.clock.running]).toEqual([293_000, 300_000, 'b'])
+    clock += 5_000
+    const m2 = await play(b, [a], 1, 'e7', 'e5')
+    expect([m2.clock.w, m2.clock.b]).toEqual([293_000, 298_000])
+    clock += 400_000
+    await hub.tick()
+    const end = (await a.next('state', (m) => m.match.result)).match
+    expect(end.result).toEqual({ winner: 'b', reason: 'timeout' })
+  })
+
+  it('flags a late move without waiting for the timer', async () => {
+    const { a } = await pair()
+    clock += 301_000
+    a.send({ t: 'move', ply: 0, action: { from: 'e2', to: 'e4' } }); await a.error('timeout')
+    expect((await a.next('state', (m) => m.match.result)).match.result.reason).toBe('timeout')
+  })
+
+  it('lets a player reconnect within the grace period, then applies abandonment', async () => {
+    const { a, b } = await pair()
+    await play(a, [b], 0, 'e2', 'e4')
+    a.close()
+    const gone = await b.next('state', (m) => !m.match.players[0].online)
+    clock += 5_000; await hub.tick()
+    const back = await Client.connect(A)
+    const s = await back.next('state')
+    expect(s.match.actions.length).toBe(1)
+    expect(s.match.clock.b).toBe(300_000 - 5_000)  // the clock kept running, never reset
+    await b.next('state', (m) => m.match.players[0].online)
+    expect(gone.match.result).toBeUndefined()
+    await play(b, [back], 1, 'e7', 'e5')
+    back.close(); await b.next('state', (m) => !m.match.players[0].online)
+    clock += 11_000; await hub.tick()
+    expect((await b.next('state', (m) => m.match.result)).match.result).toEqual({ winner: 'b', reason: 'abandonment' })
+  })
+
+  it('handles resignation and draw offers', async () => {
+    let { a, b } = await pair()
+    a.send({ t: 'draw.accept' }); await a.error('no_offer')
+    a.send({ t: 'draw.offer' })
+    expect((await b.next('state', (m) => m.match.drawOffer)).match.drawOffer).toBe('w')
+    a.send({ t: 'draw.accept' }); await a.error('no_offer')                         // cannot accept own offer
+    b.send({ t: 'draw.accept' })
+    expect((await a.next('state', (m) => m.match.result)).match.result).toEqual({ winner: null, reason: 'agreement' })
+    for (const c of open) c.ws.terminate()
+    ;({ a, b } = await pair())
+    a.send({ t: 'draw.offer' }); await b.next('state', (m) => m.match.drawOffer)
+    b.send({ t: 'draw.decline' }); await a.next('state', (m) => !m.match.drawOffer)
+    b.send({ t: 'resign' })
+    expect((await a.next('state', (m) => m.match.result)).match.result).toEqual({ winner: 'w', reason: 'resignation' })
+  })
+
+  it('survives a server restart', async () => {
+    const { a, b } = await pair()
+    await play(a, [b], 0, 'e2', 'e4'); await play(b, [a], 1, 'e7', 'e5')
+    await hub.close(); open.forEach((c) => c.ws.terminate()); open = []
+    await boot()
+    const a2 = await Client.connect(A), b2 = await Client.connect(B)
+    const s = await a2.next('state', (m) => m.match.actions.length === 2)
+    expect([s.match.you, s.match.clock.w, s.match.clock.running]).toEqual(['w', 300_000 - 0 + 3_000 - 0, 'w'])
+    await play(a2, [b2], 2, 'g1', 'f3')
+  })
+
+  it('accepts exactly one of several simultaneous requests', async () => {
+    const { a, b } = await pair()
+    a.send({ t: 'move', ply: 0, action: { from: 'e2', to: 'e4' } })
+    a.send({ t: 'move', ply: 0, action: { from: 'd2', to: 'd4' } })
+    b.send({ t: 'move', ply: 0, action: { from: 'e7', to: 'e5' } })
+    await a.error('stale')
+    expect(['stale', 'not_your_turn']).toContain((await b.next('error')).code)  // which one depends on arrival order
+    const s = await b.next('state', (m) => m.match.actions.length === 1)
+    expect(s.match.actions[0]).toEqual({ from: 'e2', to: 'e4' })
+    expect((await db.query<any>(`select count(*)::int n from match_moves where match_id = $1`, [s.match.id]))[0].n).toBe(1)
+  })
+
+  it('applies row level security to match tables', async () => {
+    const { sa } = await pair()
+    const as = async (uid: string, sql: string) => { await pg.exec(`set role authenticated; set test.uid = '${uid}'`); try { return (await pg.query(sql)).rows } finally { await pg.exec('reset role') } }
+    expect((await as(A, `select id from matches where id = '${sa.match.id}'`)).length).toBe(1)
+    expect((await as(C, `select * from matches where id = '${sa.match.id}'`)).length).toBe(0)
+    expect((await as(C, `select * from match_players where match_id = '${sa.match.id}'`)).length).toBe(0)
+    for (const sql of [`update matches set winner = 'w'`, `insert into match_moves values ('${sa.match.id}', 9, '{}', 'x')`, `delete from match_players`])
+      await expect(as(A, sql)).rejects.toThrow('permission denied')
+  })
+})
