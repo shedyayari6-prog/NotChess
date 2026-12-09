@@ -3,39 +3,200 @@ import type { ClientMessage, MatchView, ServerMessage } from '../online/protocol
 
 export const MULTIPLAYER_URL = import.meta.env.VITE_MULTIPLAYER_URL
 
+const MAX_RETRY_MS = 10_000
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+function isMatchView(value: unknown): value is MatchView {
+  if (!isRecord(value)) return false
+  if (typeof value.id !== 'string' || typeof value.classic !== 'boolean') return false
+  if (value.mode !== 'casual' && value.mode !== 'ranked' && value.mode !== 'friend') return false
+  if (value.tc !== '5+3' && value.tc !== '10+5' && value.tc !== '15+10') return false
+  if (value.you !== 'w' && value.you !== 'b') return false
+  if (!isRecord(value.setup) || !Array.isArray(value.actions)) return false
+  if (!isRecord(value.clock) ||
+    typeof value.clock.w !== 'number' ||
+    typeof value.clock.b !== 'number' ||
+    typeof value.clock.now !== 'number') return false
+  if (!Array.isArray(value.players)) return false
+  return value.players.every((player) => isRecord(player)
+    && (player.color === 'w' || player.color === 'b')
+    && typeof player.name === 'string'
+    && Array.isArray(player.army)
+    && player.army.every((id) => typeof id === 'string')
+    && typeof player.online === 'boolean')
+}
+
+function parseServerMessage(value: unknown): ServerMessage | undefined {
+  if (typeof value !== 'string') return undefined
+  try {
+    const message: unknown = JSON.parse(value)
+    if (!isRecord(message) || typeof message.t !== 'string') return undefined
+    switch (message.t) {
+      case 'ready':
+      case 'queued':
+      case 'cancelled':
+        return message as ServerMessage
+      case 'room':
+        return typeof message.code === 'string' ? message as ServerMessage : undefined
+      case 'state':
+        return isMatchView(message.match) ? message as ServerMessage : undefined
+      case 'error':
+        return typeof message.code === 'string' && typeof message.message === 'string'
+          ? message as ServerMessage
+          : undefined
+      default:
+        return undefined
+    }
+  } catch {
+    return undefined
+  }
+}
+
 export function useOnline(getToken: () => string | undefined) {
   const [status, setStatus] = useState<'connecting' | 'open' | 'closed'>('closed')
   const [match, setMatch] = useState<MatchView>()
   const [room, setRoom] = useState<string>()
   const [queued, setQueued] = useState(false)
   const [error, setError] = useState('')
-  const socket = useRef<WebSocket>(undefined)
+  const socket = useRef<WebSocket | undefined>(undefined)
+  const timer = useRef<number | undefined>(undefined)
+  const retry = useRef(0)
+  const authenticated = useRef(false)
 
   useEffect(() => {
-    if (!MULTIPLAYER_URL) return
-    let stopped = false, retry = 0, timer = 0
-    const connect = () => {
-      setStatus('connecting')
-      const ws = (socket.current = new WebSocket(MULTIPLAYER_URL))
-      ws.onopen = () => { retry = 0; ws.send(JSON.stringify({ t: 'auth', token: getToken() })) }
-      ws.onmessage = (e) => {
-        const m = JSON.parse(e.data) as ServerMessage
-        if (m.t === 'ready') setStatus('open')
-        else if (m.t === 'state') { setMatch(m.match); setQueued(false); setRoom(undefined) }
-        else if (m.t === 'queued') setQueued(true)
-        else if (m.t === 'cancelled') { setQueued(false); setRoom(undefined) }
-        else if (m.t === 'room') setRoom(m.code)
-        else if (m.t === 'error') setError(m.message)
+    const url = MULTIPLAYER_URL?.trim()
+    if (!url) return
+
+    let stopped = false
+
+    const clearRetryTimer = () => {
+      if (timer.current !== undefined) {
+        window.clearTimeout(timer.current)
+        timer.current = undefined
       }
+    }
+
+    const scheduleReconnect = () => {
+      if (stopped || timer.current !== undefined) return
+      const delay = Math.min(1000 * 2 ** retry.current++, MAX_RETRY_MS)
+      timer.current = window.setTimeout(() => {
+        timer.current = undefined
+        connect()
+      }, delay)
+    }
+
+    const connect = () => {
+      if (stopped) return
+      if (socket.current && socket.current.readyState < WebSocket.CLOSING) return
+
+      socket.current = undefined
+      authenticated.current = false
+      setStatus('connecting')
+      let ws: WebSocket
+      try {
+        ws = new WebSocket(url)
+      } catch {
+        setError('Could not create the multiplayer connection')
+        setStatus('closed')
+        scheduleReconnect()
+        return
+      }
+      socket.current = ws
+
+      ws.onopen = () => {
+        const token = getToken()?.trim()
+        if (!token) {
+          setError('Authentication unavailable. Sign in again.')
+          setStatus('closed')
+          ws.close()
+          return
+        }
+        try {
+          ws.send(JSON.stringify({ t: 'auth', token }))
+        } catch {
+          setError('Could not authenticate the multiplayer connection')
+          ws.close()
+        }
+      }
+      ws.onmessage = (e) => {
+        const m = parseServerMessage(e.data)
+        if (!m) {
+          setError(typeof e.data === 'string'
+            ? 'Received an invalid server message'
+            : 'Received a malformed server message')
+          return
+        }
+        if (m.t === 'ready') {
+          authenticated.current = true
+          retry.current = 0
+          clearRetryTimer()
+          setStatus('open')
+          setError('')
+        } else if (m.t === 'state') {
+          authenticated.current = true
+          setStatus('open')
+          setMatch(m.match)
+          setQueued(false)
+          setRoom(undefined)
+          setError('')
+        } else if (m.t === 'queued') {
+          setQueued(true)
+          setError('')
+        } else if (m.t === 'cancelled') {
+          setQueued(false)
+          setRoom(undefined)
+          setError('')
+        } else if (m.t === 'room') {
+          setRoom(m.code)
+          setError('')
+        } else if (m.t === 'error') {
+          setError(m.message)
+        }
+      }
+      ws.onerror = () => setError('WebSocket connection error')
       ws.onclose = () => {
-        setStatus('closed'); setQueued(false); setRoom(undefined)
-        if (!stopped) timer = window.setTimeout(connect, Math.min(1000 * 2 ** retry++, 10_000)) // keeps the same match on return
+        if (stopped || socket.current !== ws) return
+        socket.current = undefined
+        authenticated.current = false
+        setStatus('closed')
+        setQueued(false)
+        setRoom(undefined)
+        scheduleReconnect()
       }
     }
     connect()
-    return () => { stopped = true; clearTimeout(timer); socket.current?.close() }
+    return () => {
+      stopped = true
+      clearRetryTimer()
+      authenticated.current = false
+      if (socket.current) {
+        socket.current.onopen = null
+        socket.current.onmessage = null
+        socket.current.onerror = null
+        socket.current.onclose = null
+        if (socket.current.readyState === WebSocket.OPEN || socket.current.readyState === WebSocket.CONNECTING) {
+          socket.current.close()
+        }
+        socket.current = undefined
+      }
+    }
   }, [getToken])
 
-  const send = useCallback((m: ClientMessage) => { setError(''); socket.current?.send(JSON.stringify(m)) }, [])
-  return { status, match, room, queued, error, send, leave: () => setMatch(undefined) }
+  const send = useCallback((m: ClientMessage) => {
+    const ws = socket.current
+    if (!ws || ws.readyState !== WebSocket.OPEN || !authenticated.current) {
+      setError('You must be connected before sending messages')
+      return
+    }
+    try {
+      ws.send(JSON.stringify(m))
+      setError('')
+    } catch {
+      setError('Could not send the multiplayer message')
+    }
+  }, [])
+  const leave = useCallback(() => setMatch(undefined), [])
+  return { status, match, room, queued, error, send, leave }
 }
