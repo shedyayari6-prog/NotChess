@@ -246,7 +246,7 @@ export function createHub(deps: Deps) {
     tick,
     async listen(port: number) {
       for (const m of await loadActive(db, now())) { matches.set(m.id, m); snaps.set(m.id, snapshot(m.actions, m.setup)); m.players && (playerMatch.set(m.players.w.id, m.id), playerMatch.set(m.players.b.id, m.id)) }
-      await new Promise<void>((r) => http.listen(port, r))
+      await new Promise<void>((r) => http.listen(port, '0.0.0.0', r))
       if (!deps.noTimers) timers = [setInterval(tick, 500), setInterval(() => wss.clients.forEach((ws) => {
         const c = [...conns.values()].flatMap((s) => [...s]).find((x) => x.ws === ws)
         if (c && !c.alive) return ws.terminate()
