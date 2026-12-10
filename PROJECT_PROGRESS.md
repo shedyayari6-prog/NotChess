@@ -104,3 +104,10 @@
 - Performance: one engine replay reused per render (cache), board lookup map, route-level code splitting (main bundle about 98 kB gzip), immutable-cached assets.
 - Tests: 79 pass; builds; real-browser checks of settings persistence, no horizontal overflow at 360/768/1280 px, no CSP violations on the production build.
 - Not done: sounds untested by ear; art PNGs not converted (about 2.5 MB); no pack/reward animations (no such features); privacy settings informational only; no account deletion; no load tests; nothing run against real Supabase, Resend or a host.
+
+## Visual redesign (Clash Royale-inspired), complete for existing features
+- Design system in `src/styles/index.css`: panels, 3D buttons (purple, gold, danger), chips, rarity frames (common to mythical, mythical animated), board frame and square gradients, capture burst, check glow, victory title. Components: `Button`, `Dialog`, `Field`, `ui/PieceCard`, `ui/PlayerBar`.
+- New: main menu (`HomePage`, now at `/`; local game moved to `/play`), bottom tab bar on phones and top bar on desktop, per-page illustrated backgrounds, card-style Collection (chips, rarity cards, detail card), Army Builder (cards, special-piece gem meter, clearer error panels), battlefield (framed board, player bars, clocks, victory/defeat dialog), restyled Settings, Profile, Auth, Armies, Online lobby.
+- All game logic, server, database and engine code untouched (79 tests pass; full two-browser multiplayer run repeated through the new UI).
+- **Not redesigned because the features do not exist** (Phases 6-7 were never built): Gold/Gems counters, rank badge and progress, Shop, reward packs and opening animations, crafting, Missions, Leaderboard, match history, tournaments, seasonal rewards, notifications. The menu shows Shop, Missions and Leaderboard as locked "Coming soon" tiles; nothing is faked.
+- Limits: backgrounds are low-resolution concept crops (about 240 px wide) shown blurred behind gradients; icons are emoji; standard pieces are still vector shapes; no particle effects beyond CSS glows; sounds unchanged; visuals checked in headless Chromium only.

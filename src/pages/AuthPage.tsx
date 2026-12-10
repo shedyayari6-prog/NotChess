@@ -46,7 +46,7 @@ export function AuthPage({ mode }: { mode: keyof typeof TITLES }) {
 
   const fresh = mode === 'register' || mode === 'reset'
   return (
-    <form onSubmit={submit} className="mx-auto w-full max-w-sm space-y-3 rounded-xl border border-purple-dark bg-surface p-5">
+    <form onSubmit={submit} className="panel mx-auto w-full max-w-sm space-y-3 p-5">
       <h1 className="font-display text-3xl text-gold">{TITLES[mode]}</h1>
       {mode === 'register' && <Field label="Username" name="username" pattern="[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or underscores" />}
       {mode !== 'reset' && <Field label="Email" name="email" type="email" autoComplete="email" />}

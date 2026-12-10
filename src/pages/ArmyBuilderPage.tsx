@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { classicArmy, MAX_SPECIALS, SLOT_CLASSES, validateArmy } from '../army/rules'
 import { Button } from '../components/Button'
 import { PieceIcon } from '../components/chess/PieceIcon'
+import { PieceCard } from '../components/ui/PieceCard'
 import { Field } from '../components/Field'
 import { CATALOG, CLASS_NAMES, type CatalogPiece } from '../data/catalog'
 import { useAuth } from '../hooks/useAuth'
@@ -54,7 +55,7 @@ export function ArmyBuilderPage() {
     return (
       <button key={pos} type="button" onClick={() => { setSlot(pos); setLook(p) }} aria-label={`Slot ${pos + 1}: ${p.name}`}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => assign(pos, piece(e.dataTransfer.getData('text/plain')))}
-        className={`relative aspect-square cursor-pointer ${(pos % 8 + (pos < 8 ? 1 : 2)) % 2 ? 'bg-[#76589a]' : 'bg-[#e9e1f2]'} ${ring}`}>
+        className={`relative aspect-square cursor-pointer ${(pos % 8 + (pos < 8 ? 1 : 2)) % 2 ? 'sq-dark' : 'sq-light'} ${ring}`}>
         <PieceIcon type={p.class} color="w" />
         {p.isSpecial && <img src={p.art} alt="" className="absolute right-0 bottom-0 size-1/2 rounded-full border border-gold object-cover" />}
       </button>
@@ -65,35 +66,33 @@ export function ArmyBuilderPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="w-64"><Field label="Army name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} /></div>
-        <p className="font-bold" aria-label="Counters">{slots.length}/16 pieces · {specials}/{MAX_SPECIALS} special</p>
-        <Button disabled={errors.length > 0 || !name.trim()} onClick={save}>Save army</Button>
+        <p className="panel flex items-center gap-2 px-3 py-2 font-bold" aria-label="Counters">
+          {slots.length}/16 pieces · {specials}/{MAX_SPECIALS} special
+          <span aria-hidden className="flex gap-1">{Array.from({ length: MAX_SPECIALS }, (_, i) => <span key={i} className={`size-3 rotate-45 border ${i < specials ? 'border-gold bg-gold shadow-[0_0_8px_#facc15]' : 'border-white/40'}`} />)}</span>
+        </p>
+        <Button variant="gold" disabled={errors.length > 0 || !name.trim()} onClick={save}>Save army</Button>
         <Button onClick={() => navigate('/armies')}>Back</Button>
       </div>
-      {[...errors, message].filter(Boolean).map((e) => <p key={e} role="alert" className="text-red-400">{e}</p>)}
+      {[...errors, message].filter(Boolean).map((e) => <p key={e} role="alert" className="rounded-xl border-2 border-red-500 bg-red-950/70 px-3 py-2 font-bold text-red-200">⚠ {e}</p>)}
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <div className="mx-auto grid w-full max-w-lg grid-cols-8 border-4 border-purple-dark" aria-label="Formation">
-          {Array.from({ length: 48 }, (_, i) => <div key={i} className={`aspect-square ${(i + Math.floor(i / 8)) % 2 ? 'bg-[#76589a]' : 'bg-[#e9e1f2]'} opacity-40`} />)}
+        <div className="board-frame mx-auto w-full max-w-lg"><div className="board-grid grid grid-cols-8" aria-label="Formation">
+          {Array.from({ length: 48 }, (_, i) => <div key={i} className={`aspect-square ${(i + Math.floor(i / 8)) % 2 ? 'sq-dark' : 'sq-light'} opacity-30`} />)}
           {[...Array(8).keys()].map((i) => cell(8 + i))}
           {[...Array(8).keys()].map(cell)}
-        </div>
+        </div></div>
         <div className="space-y-3">
           <p className="text-sm">Pick a slot, then a piece (or drag one onto a slot). Highlighted slots accept the piece you are viewing.</p>
-          <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
             {CATALOG.map((p) => (
-              <li key={p.id}>
-                <button type="button" draggable={owned.has(p.id)} onDragStart={(e) => e.dataTransfer.setData('text/plain', p.id)}
-                  onClick={() => { setLook(p); if (slot !== undefined) assign(slot, p) }}
-                  className={`w-full cursor-pointer rounded-lg border bg-surface p-1 text-sm ${look === p ? 'border-gold' : 'border-purple-dark'} ${slot !== undefined && !fits(p, slot) ? 'opacity-40' : ''}`}>
-                  <span className={`mx-auto block h-14 w-10 ${owned.has(p.id) ? '' : 'grayscale'}`}>
-                    {p.isSpecial ? <img src={p.art} alt="" className="h-full w-full object-contain" /> : <PieceIcon type={p.class} color="w" />}
-                  </span>
-                  {p.name}{p.isSpecial && ' ★'}<span className="block text-gold">{owned.has(p.id) ? CLASS_NAMES[p.class] : 'Not owned'}</span>
-                </button>
+              <li key={p.id} className={slot !== undefined && !fits(p, slot) ? 'opacity-40' : ''}>
+                <PieceCard piece={p} compact selected={look === p} owned={owned.has(p.id)} draggable={owned.has(p.id)}
+                  onDragStart={(e) => e.dataTransfer.setData('text/plain', p.id)}
+                  onClick={() => { setLook(p); if (slot !== undefined) assign(slot, p) }} />
               </li>
             ))}
           </ul>
           {look && (
-            <section aria-label="Piece details" className="rounded-lg border border-gold bg-surface p-3">
+            <section aria-label="Piece details" className="panel p-3">
               <h2 className="font-display text-xl text-gold">{look.name}</h2>
               <p>{look.rarity} {CLASS_NAMES[look.class]}. Moves: {look.movement}.</p>
               {look.isSpecial && <p><strong>{look.ability}</strong> ({look.abilityType}): {look.abilityText}</p>}

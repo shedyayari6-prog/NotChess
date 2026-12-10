@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { armiesToSetup, classicArmy } from '../army/rules'
 import { useAuth } from '../hooks/useAuth'
 import { listArmies, type Army } from '../services/armies'
+import { PlayerBar } from '../components/ui/PlayerBar'
 import { Button } from '../components/Button'
 import { Dialog } from '../components/Dialog'
 import { AbilityPanel } from '../components/chess/AbilityPanel'
@@ -60,19 +61,15 @@ export function GamePage() {
   const restart = (a: 'new' | 'restart') => (over || !game.history.length ? run(a) : setAsk(a))
 
   const player = (c: Color) => (
-    <div className={`flex min-h-12 items-center gap-2 rounded-md border px-3 ${!over && turn === c ? 'border-gold bg-surface' : 'border-transparent'}`}>
-      <span className={`size-4 rounded-full border border-white ${c === 'w' ? 'bg-white' : 'bg-black'}`} />
-      <span className="font-bold whitespace-nowrap">{name(c)} ({colorNames[c]})</span>
+    <PlayerBar name={`${name(c)}`} label={colorNames[c]} color={c} active={!over && turn === c}>
       {/* Pieces this player has taken; the latest is ringed. */}
-      <span className="flex flex-wrap" aria-label="Captured pieces">
-        {game.captured[c === 'w' ? 'b' : 'w'].map((type, i, all) => (
-          <span key={i} title={pieceNames[type]}
-            className={`size-6 ${i === all.length - 1 && game.lastMove?.captured && turn !== c ? 'rounded ring-2 ring-red-500' : ''}`}>
-            <PieceIcon type={type} color={c === 'w' ? 'b' : 'w'} />
-          </span>
-        ))}
-      </span>
-    </div>
+      {game.captured[c === 'w' ? 'b' : 'w'].map((type, i, all) => (
+        <span key={i} title={pieceNames[type]}
+          className={`size-6 ${i === all.length - 1 && game.lastMove?.captured && turn !== c ? 'rounded ring-2 ring-red-500' : ''}`}>
+          <PieceIcon type={type} color={c === 'w' ? 'b' : 'w'} />
+        </span>
+      ))}
+    </PlayerBar>
   )
 
   const titles = {
@@ -90,8 +87,8 @@ export function GamePage() {
         {player(flipped ? 'b' : 'w')}
       </div>
       <aside className="flex flex-col gap-3">
-        <h1 className="font-display text-3xl text-gold">NotChess</h1>
-        <p role="status" className={`text-xl font-bold ${game.inCheck || over ? 'text-gold' : ''}`}>{status}</p>
+        <h1 className="font-display text-3xl text-gold">Pass &amp; Play</h1>
+        <p role="status" className={`panel px-3 py-2 text-xl font-bold ${game.inCheck || over ? 'text-gold' : ''}`}>{status}</p>
         {game.claim && !over && (
           <Button onClick={() => game.end({ winner: null, reason: game.claim! })}>Claim draw: {game.claim}</Button>
         )}

@@ -45,7 +45,7 @@ export function ProfilePage() {
           </label>
         ))}
       </fieldset>
-      <Button type="submit">Save changes</Button>
+      <Button type="submit" variant="gold">Save changes</Button>
       <p role="status">{message}</p>
     </form>
   )

@@ -5,6 +5,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { isSupabaseConfigured } from './lib/supabase'
 import { AuthPage } from './pages/AuthPage'
 import { GamePage } from './pages/GamePage'
+import { HomePage } from './pages/HomePage'
 
 const page = <T extends string>(load: () => Promise<Record<T, React.ComponentType>>, name: T) => lazy(() => load().then((m) => ({ default: m[name] })))
 const ArmiesPage = page(() => import('./pages/ArmiesPage'), 'ArmiesPage')
@@ -23,7 +24,7 @@ function Account({ children, guarded }: { children: ReactNode; guarded?: boolean
 }
 
 export function App() {
-  const home = useLocation().pathname === '/'
+  const home = useLocation().pathname === '/play'
   return (
     <AppLayout>
       {/* Stays mounted so visiting another page does not lose the local game. */}
@@ -31,7 +32,8 @@ export function App() {
       <Suspense fallback={<p role="status" className="animate-pulse">Loading…</p>}>
       <div key={useLocation().pathname} className="animate-[page-in_0.2s_ease-out]">
       <Routes>
-        <Route path="/" element={null} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/play" element={null} />
         <Route path="/login" element={<Account><AuthPage key="login" mode="login" /></Account>} />
         <Route path="/register" element={<Account><AuthPage key="register" mode="register" /></Account>} />
         <Route path="/forgot-password" element={<Account><AuthPage key="forgot" mode="forgot" /></Account>} />

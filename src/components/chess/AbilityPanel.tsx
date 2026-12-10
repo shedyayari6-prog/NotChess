@@ -20,7 +20,7 @@ export function AbilityPanel({ game }: Props) {
     : def.abilityType !== 'active' ? 'Works automatically'
     : usable ? 'Available now' : 'Not available in this position'
   return (
-    <section aria-label="Piece details" className="rounded-lg border border-gold bg-surface p-3">
+    <section aria-label="Piece details" className="panel p-3">
       <img src={def.art} alt="" className="float-right ml-2 h-24 rounded" />
       <h2 className="font-display text-xl text-gold">{def.name}</h2>
       <p>{def.description}</p>

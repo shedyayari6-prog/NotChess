@@ -4,7 +4,7 @@ export function Field({ label, ...props }: InputHTMLAttributes<HTMLInputElement>
   return (
     <label className="block">
       {label}
-      <input required {...props} className="mt-1 w-full rounded-md border border-purple-dark bg-bg p-2 focus:outline-2 focus:outline-gold" />
+      <input required {...props} className="input-game mt-1 w-full p-2 focus:outline-2 focus:outline-gold" />
     </label>
   )
 }

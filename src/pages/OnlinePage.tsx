@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PlayerBar } from '../components/ui/PlayerBar'
 import { Button } from '../components/Button'
 import { Dialog } from '../components/Dialog'
 import { Board } from '../components/chess/Board'
@@ -36,18 +37,18 @@ function Lobby({ status, queued, room, error, send }: ReturnType<typeof useOnlin
   const base = { classic, tc, armyId: classic ? undefined : armyId }
   const ready = status === 'open' && !queued && !room
   return (
-    <div className="mx-auto max-w-md space-y-3">
+    <div className="panel mx-auto max-w-md space-y-3 p-4">
       <h1 className="font-display text-3xl text-gold">Online</h1>
       <p role="status">{status === 'open' ? 'Connected' : status === 'connecting' ? 'Connecting…' : 'Disconnected. Retrying…'}</p>
       {error && <p role="alert" className="text-red-400">{error}</p>}
       <label className="block">Army{' '}
-        <select value={armyId} onChange={(e) => setArmyId(e.target.value)} className="rounded border border-purple bg-surface p-2">
+        <select value={armyId} onChange={(e) => setArmyId(e.target.value)} className="input-game p-2">
           <option value="classic">Classic Chess (no special pieces)</option>
           {armies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </label>
       <label className="block">Time{' '}
-        <select value={tc} onChange={(e) => setTc(e.target.value as TimeControl)} className="rounded border border-purple bg-surface p-2">
+        <select value={tc} onChange={(e) => setTc(e.target.value as TimeControl)} className="input-game p-2">
           {Object.keys(TIME_CONTROLS).map((k) => <option key={k}>{k}</option>)}
         </select>
       </label>
@@ -55,7 +56,7 @@ function Lobby({ status, queued, room, error, send }: ReturnType<typeof useOnlin
       {room && <><p role="status">Room code: <strong className="text-2xl text-gold">{room}</strong>. Waiting for a friend…</p><Button onClick={() => send({ t: 'cancel' })}>Close room</Button></>}
       {ready && (
         <div className="grid grid-cols-2 gap-2">
-          <Button onClick={() => send({ t: 'queue', mode: 'casual', ...base })}>Casual Clash</Button>
+          <Button variant="gold" onClick={() => send({ t: 'queue', mode: 'casual', ...base })}>Casual Clash</Button>
           <Button onClick={() => send({ t: 'queue', mode: 'ranked', ...base })}>Ranked Clash</Button>
           <Button onClick={() => send({ t: 'room.create', ...base })}>Create friend room</Button>
           <span className="flex gap-1">
@@ -83,11 +84,7 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
   const me = match.you, them = me === 'w' ? 'b' : 'w'
   const who = (c: 'w' | 'b') => match.players.find((p) => p.color === c)!
   const row = (c: 'w' | 'b') => (
-    <div className={`flex items-center gap-2 rounded-md border px-3 py-2 ${match.clock.running === c ? 'border-gold bg-surface' : 'border-transparent'}`}>
-      <span className={`size-3 rounded-full ${who(c).online ? 'bg-green-500' : 'bg-red-500'}`} title={who(c).online ? 'Online' : 'Disconnected'} />
-      <strong className="mr-auto">{who(c).name} ({colorNames[c]}){c === me && ' · you'}</strong>
-      <span className="font-mono text-xl" aria-label={`${colorNames[c]} clock`}>{fmt(left(c))}</span>
-    </div>
+    <PlayerBar name={who(c).name} label={c === me ? 'you' : colorNames[c]} color={c} online={who(c).online} active={match.clock.running === c} clock={fmt(left(c))} />
   )
   const result = match.result
   const specials = (c: 'w' | 'b') => who(c).army.filter((id) => CATALOG.find((p) => p.id === id)?.isSpecial).map((id) => CATALOG.find((p) => p.id === id)!.name).join(', ') || 'none'
@@ -101,7 +98,7 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
         {row(me)}
       </div>
       <aside className="flex flex-col gap-3">
-        <p role="status" className="text-xl font-bold text-gold">{status_}</p>
+        <p role="status" className="panel px-3 py-2 text-xl font-bold text-gold">{status_}</p>
         {status !== 'open' && <p role="alert">Connection lost. Reconnecting; your clock keeps running.</p>}
         {error && <p role="alert" className="text-red-400">{error}</p>}
         {!who(them).online && !result && <p role="status">Opponent disconnected. They have a short grace period to return.</p>}
@@ -125,8 +122,8 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
       )}
       {confirm && <Dialog title="Resign this match?" onCancel={() => setConfirm(false)}><Button onClick={() => { send({ t: 'resign' }); setConfirm(false) }}>Resign</Button></Dialog>}
       {result && (
-        <Dialog title={result.winner ? (result.winner === me ? 'You won' : 'You lost') : 'Draw'} onCancel={leave}>
-          <p className="mr-2 self-center">by {result.reason}</p>
+        <Dialog title={result.winner ? (result.winner === me ? 'VICTORY' : 'DEFEAT') : 'DRAW'} onCancel={leave} cancelLabel="Back to lobby">
+          <p className="w-full text-sm opacity-80">by {result.reason}</p>
         </Dialog>
       )}
     </div>

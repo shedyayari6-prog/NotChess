@@ -29,21 +29,21 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <h1 className="font-display text-3xl text-gold">Settings</h1>
-      <section className="space-y-2"><h2 className="font-display text-xl">Sound</h2>
+      <section className="panel space-y-2 p-4"><h2 className="font-display text-xl">Sound</h2>
         {toggle('sound', 'Sound effects')}{slider('volume', 'Effects volume')}
         {toggle('music', 'Background music')}{slider('musicVolume', 'Music volume')}
       </section>
-      <section className="space-y-2"><h2 className="font-display text-xl">Animation</h2>
+      <section className="panel space-y-2 p-4"><h2 className="font-display text-xl">Animation</h2>
         <label>Motion{' '}
-          <select value={s.motion} onChange={(e) => updateSettings({ motion: e.target.value as Settings['motion'] })} className="rounded border border-purple bg-surface p-2">
+          <select value={s.motion} onChange={(e) => updateSettings({ motion: e.target.value as Settings['motion'] })} className="input-game p-2">
             <option value="full">Full</option><option value="reduced">Reduced</option><option value="off">Off</option>
           </select>
         </label>
       </section>
-      <section className="space-y-2"><h2 className="font-display text-xl">Gameplay</h2>
+      <section className="panel space-y-2 p-4"><h2 className="font-display text-xl">Gameplay</h2>
         {toggle('showLegalMoves', 'Show legal move dots')}{toggle('autoQueen', 'Always promote pawns to a Queen')}
       </section>
-      <section className="space-y-2"><h2 className="font-display text-xl">Account</h2>
+      <section className="panel space-y-2 p-4"><h2 className="font-display text-xl">Account</h2>
         {email ? (
           <>
             <p>Signed in as {email}</p>
@@ -57,7 +57,7 @@ export function SettingsPage() {
         ) : <p>Log in to manage your account.</p>}
         <p role="status">{msg}</p>
       </section>
-      <section className="space-y-1"><h2 className="font-display text-xl">Privacy</h2>
+      <section className="panel space-y-1 p-4"><h2 className="font-display text-xl">Privacy</h2>
         <p className="text-sm">NotChess stores your email, username, display name, avatar, armies and match records. Nothing is public yet: other players only see your display name inside a match. These preferences stay on this device.</p>
         <Button onClick={() => { localStorage.removeItem('notchess.settings.v1'); location.reload() }}>Reset device preferences</Button>
       </section>

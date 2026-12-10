@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react'
 import { Button } from './Button'
 
-export function Dialog({ title, children, onCancel }: { title: string; children: ReactNode; onCancel: () => void }) {
+export function Dialog({ title, children, onCancel, cancelLabel = 'Cancel' }: { title: string; children: ReactNode; onCancel: () => void; cancelLabel?: string }) {
   return (
-    <div role="dialog" aria-modal aria-label={title} className="fixed inset-0 z-30 grid place-items-center bg-black/70 p-4"
+    <div role="dialog" aria-modal aria-label={title} className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-black/75 p-4 backdrop-blur-sm"
       onKeyDown={(e) => e.key === 'Escape' && onCancel()}>
-      <div className="w-full max-w-sm rounded-xl border border-gold bg-surface p-4 text-center">
-        <h2 className="mb-3 font-display text-2xl">{title}</h2>
-        <div className="flex justify-center gap-2">
+      <div className="panel w-full max-w-sm animate-[pop-in_0.25s_ease-out] p-5 text-center">
+        <h2 className={/^(VICTORY|DEFEAT|DRAW)$/.test(title) ? 'verdict mb-2' : 'mb-3 font-display text-2xl text-gold'}>{title}</h2>
+        <div className="flex flex-wrap justify-center gap-2">
           {children}
-          <Button autoFocus onClick={onCancel}>Cancel</Button>
+          <Button autoFocus onClick={onCancel}>{cancelLabel}</Button>
         </div>
       </div>
     </div>
