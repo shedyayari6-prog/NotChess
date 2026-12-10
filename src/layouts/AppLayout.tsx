@@ -28,7 +28,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
       <header className="mb-3 flex flex-wrap items-center gap-3">
-        <Link to="/" className="font-display text-2xl font-bold text-gold [text-shadow:0_2px_0_#3b0764]">NotChess</Link>
+        <Link to="/" aria-label="NotChess home" className="shrink-0">
+          <img src="/assets/logo.png" alt="NotChess" className="h-10 w-auto max-w-[42vw] object-contain" />
+        </Link>
         {session && <CurrencyBar />}
         <nav aria-label="Main" className="panel fixed inset-x-2 bottom-2 z-20 flex gap-1 p-1 md:static md:ml-auto md:inset-auto md:rounded-2xl">
           {TABS.map(([to, icon, label]) => tab(to, icon, label))}

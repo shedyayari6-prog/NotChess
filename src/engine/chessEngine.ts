@@ -56,5 +56,8 @@ export function snapshot(moves: Move[], fen?: string): Snapshot {
   const claim = result ? undefined
     : repeats >= 3 ? 'threefold repetition' : halfMoves >= 100 ? 'fifty-move rule' : undefined
 
-  return { pieces, turn: chess.turn(), inCheck: chess.inCheck(), history: chess.history(), lastMove, captured, result, claim }
+  return {
+    pieces, turn: chess.turn(), inCheck: chess.inCheck(), effects: [], events: [], affected: [],
+    history: chess.history(), lastMove, captured, result, claim,
+  }
 }

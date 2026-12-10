@@ -34,7 +34,7 @@ export function HomePage() {
       </section>
 
       <section className="grid place-items-center gap-4 py-4 text-center">
-        <img src="/assets/ui/logo.png" alt="NotChess" className="float w-72 max-w-[80%] rounded-3xl shadow-[0_0_40px_rgba(147,51,234,.7)]" />
+        <img src="/assets/logo.png" alt="NotChess" className="float w-72 max-w-[80%] rounded-3xl shadow-[0_0_40px_rgba(147,51,234,.7)]" />
         <Link to={play} className="btn-game btn-gold btn-play">PLAY</Link>
         <div className="grid w-full max-w-sm grid-cols-2 gap-3">
           <Link to={play} className="btn-game text-center">Casual Clash</Link>
