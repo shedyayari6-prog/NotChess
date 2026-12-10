@@ -74,6 +74,7 @@ export function useOnline(getToken: () => string | undefined) {
     }
 
     let stopped = false
+    let clearCurrentSocketTimers = () => {}
 
     const clearRetryTimer = () => {
       if (timer.current !== undefined) {
@@ -108,8 +109,24 @@ export function useOnline(getToken: () => string | undefined) {
         return
       }
       socket.current = ws
+      let connectionTimer: number | undefined = window.setTimeout(() => {
+        connectionTimer = undefined
+        if (ws.readyState !== WebSocket.CONNECTING) return
+        setError('Multiplayer server connection timed out. Retrying…')
+        ws.close()
+      }, 12_000)
+      let authTimer: number | undefined
+      const clearSocketTimers = () => {
+        if (connectionTimer !== undefined) window.clearTimeout(connectionTimer)
+        if (authTimer !== undefined) window.clearTimeout(authTimer)
+        connectionTimer = undefined
+        authTimer = undefined
+      }
+      clearCurrentSocketTimers = clearSocketTimers
 
       ws.onopen = () => {
+        if (connectionTimer !== undefined) window.clearTimeout(connectionTimer)
+        connectionTimer = undefined
         const token = getToken()?.trim()
         if (!token) {
           setError('Authentication unavailable. Sign in again.')
@@ -119,6 +136,12 @@ export function useOnline(getToken: () => string | undefined) {
         }
         try {
           ws.send(JSON.stringify({ t: 'auth', token }))
+          authTimer = window.setTimeout(() => {
+            authTimer = undefined
+            if (authenticated.current || socket.current !== ws) return
+            setError('Multiplayer server authentication timed out. Retrying…')
+            ws.close()
+          }, 12_000)
         } catch {
           setError('Could not authenticate the multiplayer connection')
           ws.close()
@@ -133,12 +156,16 @@ export function useOnline(getToken: () => string | undefined) {
           return
         }
         if (m.t === 'ready') {
+          if (authTimer !== undefined) window.clearTimeout(authTimer)
+          authTimer = undefined
           authenticated.current = true
           retry.current = 0
           clearRetryTimer()
           setStatus('open')
           setError('')
         } else if (m.t === 'state') {
+          if (authTimer !== undefined) window.clearTimeout(authTimer)
+          authTimer = undefined
           authenticated.current = true
           setStatus('open')
           setMatch(m.match)
@@ -159,8 +186,9 @@ export function useOnline(getToken: () => string | undefined) {
           setError(m.message)
         }
       }
-      ws.onerror = () => setError('WebSocket connection error')
+      ws.onerror = () => setError('WebSocket handshake failed. Check the multiplayer server health, URL, and allowed origin.')
       ws.onclose = () => {
+        clearSocketTimers()
         if (stopped || socket.current !== ws) return
         socket.current = undefined
         authenticated.current = false
@@ -176,6 +204,7 @@ export function useOnline(getToken: () => string | undefined) {
       clearRetryTimer()
       authenticated.current = false
       if (socket.current) {
+        clearCurrentSocketTimers()
         socket.current.onopen = null
         socket.current.onmessage = null
         socket.current.onerror = null

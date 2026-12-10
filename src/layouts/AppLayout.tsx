@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
+import { CurrencyBar } from '../components/economy/CurrencyBar'
 
 const SCENES: [string, string][] = [
-  ['/collection', 'collection'], ['/armies', 'army_builder'], ['/online', 'matchmaking'],
+  ['/shop', 'shop'], ['/collection', 'collection'], ['/armies', 'army_builder'], ['/online', 'matchmaking'],
   ['/play', 'matchmaking'], ['/profile', 'profile'], ['/', 'main_menu'],
 ]
 const TABS = [['/', '🏰', 'Home'], ['/online', '⚔️', 'Battle'], ['/collection', '🃏', 'Cards'], ['/armies', '🛡️', 'Armies']] as const
@@ -26,8 +27,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <div className="absolute inset-0 bg-gradient-to-b from-[#1a1233]/70 via-transparent to-[#101014]" />
         </div>
       )}
-      <header className="mb-3 flex items-center gap-3">
+      <header className="mb-3 flex flex-wrap items-center gap-3">
         <Link to="/" className="font-display text-2xl font-bold text-gold [text-shadow:0_2px_0_#3b0764]">NotChess</Link>
+        {session && <CurrencyBar />}
         <nav aria-label="Main" className="panel fixed inset-x-2 bottom-2 z-20 flex gap-1 p-1 md:static md:ml-auto md:inset-auto md:rounded-2xl">
           {TABS.map(([to, icon, label]) => tab(to, icon, label))}
           {tab(session ? '/profile' : '/login', '👤', session ? 'Profile' : 'Log in')}

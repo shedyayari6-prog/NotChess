@@ -7,7 +7,7 @@ import { snapshot } from '../src/engine/notchess'
 import type { Action, Color, Result, Snapshot } from '../src/engine/types'
 import { TIME_CONTROLS, type ClientMessage, type MatchView, type ServerMessage, type TimeControl } from '../src/online/protocol'
 import type { Db } from './db'
-import { createMatch, displayName, finishMatch, loadActive, loadValidArmy, saveMove, type Match } from './store'
+import { createMatch, displayName, finishMatch, loadActive, loadValidArmy, reconcileRanked, saveMove, type Match } from './store'
 
 export interface Deps {
   db: Db
@@ -43,6 +43,7 @@ export function createHub(deps: Deps) {
   const queue = new Map<string, Entry>(), rooms = new Map<string, Entry>()
   const busy = new Set<string>() // users who are validating, queued or hosting a room
   const locks = new Map<string, Promise<unknown>>()
+  let ready = false, closed = false
 
   const send = (ws: WebSocket, msg: ServerMessage) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg))
   const isOnline = (id: string) => (conns.get(id)?.size ?? 0) > 0
@@ -223,12 +224,12 @@ export function createHub(deps: Deps) {
   }
 
   const http = createServer((req, res) => {
-    if (req.url === '/health') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, matches: matches.size, queued: queue.size })) }
+    if (req.url === '/health') { res.writeHead(ready ? 200 : 503, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: ready, matches: matches.size, queued: queue.size })) }
     else { res.writeHead(404); res.end() }
   })
   const wss = new WebSocketServer({
     server: http, maxPayload: 16 * 1024,
-    verifyClient: ({ origin }: { origin: string }) => !deps.origins?.length || deps.origins.includes(origin),
+    verifyClient: ({ origin }: { origin: string }) => ready && (!deps.origins?.length || deps.origins.includes(origin)),
   })
   wss.on('connection', (ws: WebSocket, _req: IncomingMessage) => {
     const c: Conn = { ws, alive: true, hits: 0, windowStart: Date.now() }
@@ -254,8 +255,18 @@ export function createHub(deps: Deps) {
   return {
     tick,
     async listen(port: number) {
-      for (const m of await loadActive(db, now())) { matches.set(m.id, m); snaps.set(m.id, snapshot(m.actions, m.setup)); m.players && (playerMatch.set(m.players.w.id, m.id), playerMatch.set(m.players.b.id, m.id)) }
       await new Promise<void>((r) => http.listen(port, '0.0.0.0', r))
+      void (async () => {
+        for (const m of await loadActive(db, now())) {
+          if (closed) return
+          matches.set(m.id, m)
+          snaps.set(m.id, snapshot(m.actions, m.setup))
+          m.players && (playerMatch.set(m.players.w.id, m.id), playerMatch.set(m.players.b.id, m.id))
+        }
+        if (closed) return
+        ready = true
+        void reconcileRanked(db).catch((e) => console.error('Ranked match recovery failed', e))
+      })().catch((e) => console.error('Active match recovery failed', e))
       if (!deps.noTimers) timers = [setInterval(tick, 500), setInterval(() => wss.clients.forEach((ws) => {
         const c = [...conns.values()].flatMap((s) => [...s]).find((x) => x.ws === ws)
         if (c && !c.alive) return ws.terminate()
@@ -265,6 +276,7 @@ export function createHub(deps: Deps) {
       return (http.address() as { port: number }).port
     },
     async close() {
+      closed = true
       timers.forEach(clearInterval)
       wss.clients.forEach((ws) => ws.terminate())
       await new Promise((r) => wss.close(r))

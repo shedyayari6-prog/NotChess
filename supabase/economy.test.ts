@@ -82,6 +82,7 @@ describe('packs', () => {
     expect((await rows(`select * from pack_openings where player_id = '${A}' and idempotency_key = 'dup-key-0001'`)).length).toBe(1)
   })
   it('treats rapid repeats of one key as one purchase (PGlite is single-connection, so this is not true parallelism)', async () => {
+    await wallet(C)
     await setBalance(C, 600, 0, 0)
     for (let i = 0; i < 4; i++) await open(C, 'standard', 'race-key-001')
     expect((await wallet(C)).gold).toBe(100)

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../components/Button'
 import { Art } from '../components/economy/PieceArt'
+import { CurrencyIcon } from '../components/economy/CurrencyIcon'
 import { CATALOG } from '../data/catalog'
 import { useAuth } from '../hooks/useAuth'
 import { useEconomy } from '../hooks/useEconomy'
@@ -32,7 +33,7 @@ export function CraftingPage() {
   return (
     <div className="space-y-4">
       <h1 className="font-display text-3xl text-gold">Crafting</h1>
-      <p>Fragments: <strong className="text-sky-300">◈ {wallet?.fragments ?? '…'}</strong>. Duplicate pieces and missions give fragments. A crafted piece joins your collection like any other.</p>
+      <p>Fragments: <strong className="text-sky-300"><CurrencyIcon currency="fragments" /> {wallet?.fragments ?? '…'}</strong>. Duplicate pieces and missions give fragments. A crafted piece joins your collection like any other.</p>
       {error && <p role="alert" className="rounded border border-red-500 p-2">{error}</p>}
       {done && <p role="status" className="rounded border border-gold p-2">{done}</p>}
       {!missing.length && <p>You own every piece.</p>}
@@ -46,8 +47,8 @@ export function CraftingPage() {
               <span className="block text-sm">{cap(p.rarity.toLowerCase())}</span>
               {v && (
                 <div className="flex flex-col gap-1">
-                  <Button disabled={Boolean(busy) || (wallet?.fragments ?? 0) < v.craft_fragments} onClick={() => craft(p.id, 'fragments')}>◈ {v.craft_fragments}</Button>
-                  <Button disabled={Boolean(busy) || (wallet?.gold ?? 0) < v.craft_gold} onClick={() => craft(p.id, 'gold')}>● {v.craft_gold}</Button>
+                  <Button disabled={Boolean(busy) || (wallet?.fragments ?? 0) < v.craft_fragments} onClick={() => craft(p.id, 'fragments')}><CurrencyIcon currency="fragments" /> {v.craft_fragments}</Button>
+                  <Button disabled={Boolean(busy) || (wallet?.gold ?? 0) < v.craft_gold} onClick={() => craft(p.id, 'gold')}><CurrencyIcon currency="gold" /> {v.craft_gold}</Button>
                 </div>
               )}
             </li>

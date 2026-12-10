@@ -29,9 +29,22 @@ export function useChessGame(setup: Setup, online?: Online) {
     setSelected(undefined)
     setPending(undefined)
   }
+  const drop = (from: Square, to: Square) => {
+    if (pending || result || picks || (online && state.turn !== online.color)) return
+    const piece = state.pieces.find((p) => p.square === from)
+    if (!piece || piece.color !== state.turn) return
+    const target = legalMoves(moves, from, setup).find((move) => move.to === to)
+    if (!target) return
+    if (target.promotion) {
+      if (getSettings().autoQueen) commit({ from, to, promotion: 'q' })
+      else setPending({ from, to })
+      return
+    }
+    commit({ from, to })
+  }
 
   return {
-    ...state, result, selected, targets, pending, inspected, picks, aim, abilities,
+    ...state, result, selected, targets, pending, inspected, picks, aim, abilities, drop,
     activate: () => setPicks(picks ? undefined : []),
     select(square: Square) {
       if (pending) return

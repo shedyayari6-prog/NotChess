@@ -9,6 +9,7 @@ import { CATALOG, CLASS_NAMES, type CatalogPiece } from '../data/catalog'
 import { useAuth } from '../hooks/useAuth'
 import { listArmies, saveArmy } from '../services/armies'
 import { loadCollection } from '../services/account'
+import type { Kind } from '../engine/types'
 
 const piece = (id: string) => CATALOG.find((p) => p.id === id)!
 
@@ -56,8 +57,7 @@ export function ArmyBuilderPage() {
       <button key={pos} type="button" onClick={() => { setSlot(pos); setLook(p) }} aria-label={`Slot ${pos + 1}: ${p.name}`}
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => assign(pos, piece(e.dataTransfer.getData('text/plain')))}
         className={`relative aspect-square cursor-pointer ${(pos % 8 + (pos < 8 ? 1 : 2)) % 2 ? 'sq-dark' : 'sq-light'} ${ring}`}>
-        <PieceIcon type={p.class} color="w" />
-        {p.isSpecial && <img src={p.art} alt="" className="absolute right-0 bottom-0 size-1/2 rounded-full border border-gold object-cover" />}
+        <PieceIcon type={p.class} color="w" special={p.isSpecial ? p.id as Kind : undefined} />
       </button>
     )
   }

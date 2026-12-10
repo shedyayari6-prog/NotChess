@@ -2,6 +2,8 @@
 import { getSettings, subscribeSettings } from './settings'
 
 export type Sound = 'click' | 'move' | 'capture' | 'check' | 'mate' | 'ability' | 'win' | 'lose' | 'draw'
+  | 'packOpen' | 'packCharge' | 'packBurst' | 'packCollect'
+  | 'packRevealCommon' | 'packRevealUncommon' | 'packRevealRare' | 'packRevealEpic' | 'packRevealLegendary' | 'packRevealMythical'
 let ctx: AudioContext | undefined
 const audio = () => {
   ctx ??= new AudioContext()
@@ -25,6 +27,16 @@ const SOUNDS: Record<Sound, () => void> = {
   win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.25, 'triangle', 0.3, i * 0.12)),
   lose: () => [392, 330, 262].forEach((f, i) => tone(f, 0.3, 'triangle', 0.3, i * 0.15)),
   draw: () => [440, 440].forEach((f, i) => tone(f, 0.2, 'sine', 0.3, i * 0.2)),
+  packOpen: () => { tone(196, 0.2, 'sine', 0.18, 0, 330); tone(392, 0.22, 'triangle', 0.12, 0.16, 587) },
+  packCharge: () => [196, 247, 330, 440].forEach((f, i) => tone(f, 0.18, 'sine', 0.1, i * 0.13, f * 1.5)),
+  packBurst: () => { tone(110, 0.32, 'sine', 0.2, 0, 660); tone(523, 0.28, 'triangle', 0.14, 0.08, 1047) },
+  packRevealCommon: () => tone(523, 0.18, 'sine', 0.15, 0, 659),
+  packRevealUncommon: () => [392, 523].forEach((f, i) => tone(f, 0.2, 'triangle', 0.14, i * 0.1, f * 1.25)),
+  packRevealRare: () => [440, 587, 784].forEach((f, i) => tone(f, 0.18, 'sine', 0.14, i * 0.1, f * 1.25)),
+  packRevealEpic: () => [392, 523, 659].forEach((f, i) => tone(f, 0.2, 'triangle', 0.16, i * 0.11, f * 1.3)),
+  packRevealLegendary: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.22, 'triangle', 0.18, i * 0.1, f * 1.2)),
+  packRevealMythical: () => [392, 523, 659, 880, 1175].forEach((f, i) => tone(f, 0.2, 'sine', 0.17, i * 0.09, f * 1.25)),
+  packCollect: () => [659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'sine', 0.15, i * 0.1, f * 1.2)),
 }
 export function play(name: Sound) {
   if (!getSettings().sound || typeof AudioContext === 'undefined') return

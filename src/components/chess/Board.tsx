@@ -1,19 +1,23 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSettings } from '../../hooks/useSettings'
 import { PIECES } from '../../engine/pieces'
 import type { Snapshot, Square } from '../../engine/types'
 import { colorNames, PieceIcon, pieceNames } from './PieceIcon'
 
 interface Props {
-  game: Snapshot & { selected?: Square; targets: { to: Square }[]; aim: Square[] }
+  game: Snapshot & { selected?: Square; targets: { to: Square }[]; aim: Square[]; picks?: Square[]; result?: unknown }
   flipped: boolean
   onSelect: (square: Square) => void
+  onDrop: (from: Square, to: Square) => void
 }
 const files = 'abcdefgh'
 
-export function Board({ game, flipped, onSelect }: Props) {
+export function Board({ game, flipped, onSelect, onDrop }: Props) {
   const showLegal = useSettings().showLegalMoves
   const at = useMemo(() => new Map(game.pieces.map((p) => [p.square, p])), [game.pieces])
+  const dragRef = useRef<{ from: Square; pointerId: number; x: number; y: number; active: boolean } | undefined>(undefined)
+  const suppressClick = useRef(false)
+  const [drag, setDrag] = useState<{ from: Square; x: number; y: number }>()
   const xy = (s: Square) => {
     const x = files.indexOf(s[0]), y = 8 - Number(s[1])
     return flipped ? [7 - x, 7 - y] : [x, y]
@@ -22,8 +26,53 @@ export function Board({ game, flipped, onSelect }: Props) {
     const n = flipped ? 63 - i : i
     return files[n % 8] + (8 - Math.floor(n / 8))
   })
+  const pointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || game.result || game.picks) return
+    if (!(e.target instanceof Element)) return
+    const square = e.target.closest<HTMLButtonElement>('[data-square]')?.dataset.square as Square | undefined
+    const piece = square && at.get(square)
+    if (!square || !piece || piece.color !== game.turn) return
+    dragRef.current = { from: square, pointerId: e.pointerId, x: e.clientX, y: e.clientY, active: false }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const pointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const current = dragRef.current
+    if (!current || current.pointerId !== e.pointerId) return
+    const rect = e.currentTarget.getBoundingClientRect()
+    if (!current.active && Math.hypot(e.clientX - current.x, e.clientY - current.y) < 8) return
+    current.active = true
+    e.preventDefault()
+    setDrag({ from: current.from, x: e.clientX - rect.left, y: e.clientY - rect.top })
+  }
+  const pointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const current = dragRef.current
+    if (!current || current.pointerId !== e.pointerId) return
+    dragRef.current = undefined
+    setDrag(undefined)
+    suppressClick.current = true
+    window.setTimeout(() => { suppressClick.current = false }, 0)
+    if (current.active) {
+      e.preventDefault()
+      const target = document.elementFromPoint(e.clientX, e.clientY)
+      const square = target instanceof Element ? target.closest<HTMLButtonElement>('[data-square]')?.dataset.square as Square | undefined : undefined
+      if (square && target instanceof Element && e.currentTarget.contains(target)) onDrop(current.from, square)
+    } else {
+      onSelect(current.from)
+    }
+  }
+  const pointerCancel = () => {
+    dragRef.current = undefined
+    setDrag(undefined)
+  }
   return (
-    <div className="board-frame"><div className="board-grid relative grid aspect-square w-full grid-cols-8 grid-rows-8 select-none">
+    <div className="board-frame"><div
+      className="board-grid relative grid aspect-square w-full grid-cols-8 grid-rows-8 select-none touch-none"
+      onPointerDown={pointerDown}
+      onPointerMove={pointerMove}
+      onPointerUp={pointerUp}
+      onPointerCancel={pointerCancel}
+      onClickCapture={(e) => { if (suppressClick.current) { e.preventDefault(); e.stopPropagation(); suppressClick.current = false } }}
+    >
       {squares.map((sq, i) => {
         const piece = at.get(sq)
         const dark = (files.indexOf(sq[0]) + Number(sq[1])) % 2 === 1
@@ -55,10 +104,9 @@ export function Board({ game, flipped, onSelect }: Props) {
         {[...game.pieces].sort((a, b) => a.id.localeCompare(b.id)).map((p) => {
           const [x, y] = xy(p.square)
           return (
-            <div key={p.id} className="absolute top-0 left-0 h-1/8 w-1/8 p-[0.5%] transition-transform duration-200 motion-reduce:transition-none"
+            <div key={p.id} className={`absolute top-0 left-0 h-1/8 w-1/8 p-[0.5%] transition-transform duration-200 motion-reduce:transition-none ${drag?.from === p.square ? 'opacity-0' : ''}`}
               style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}>
-              <PieceIcon type={p.type} color={p.color} />
-              {p.special && <img src={PIECES[p.special].art} alt="" className="absolute right-0 bottom-0 size-1/2 rounded-full border border-gold object-cover" />}
+              <PieceIcon type={p.type} color={p.color} special={p.special} />
               {game.effects.filter((e) => e.pieceId === p.id).map((e) => e.type === 'frozen'
                 ? <span key={e.id} className="absolute inset-0 grid place-items-center bg-cyan-300/50 text-xl text-blue-950">❄{e.turns}</span>
                 : <span key={e.id} className="absolute top-0 right-0 rounded-full border border-gold bg-purple-dark px-1 text-[10px] font-bold text-gold">⏳{e.turns}</span>)}
@@ -66,6 +114,9 @@ export function Board({ game, flipped, onSelect }: Props) {
           )
         })}
       </div>
+      {drag && <div className="pointer-events-none absolute z-30 h-1/8 w-1/8 -translate-x-1/2 -translate-y-1/2 p-[0.5%]" style={{ left: drag.x, top: drag.y }}>
+        <PieceIcon type={at.get(drag.from)!.type} color={at.get(drag.from)!.color} special={at.get(drag.from)!.special} />
+      </div>}
     </div></div>
   )
 }

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from './App'
 import { AuthProvider } from './hooks/useAuth'
+import { EconomyProvider } from './hooks/useEconomy'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { getSettings, updateSettings } from './lib/settings'
 import { syncMusic } from './lib/sound'
@@ -16,7 +17,9 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <ErrorBoundary>
         <AuthProvider>
-          <App />
+          <EconomyProvider>
+            <App />
+          </EconomyProvider>
         </AuthProvider>
       </ErrorBoundary>
     </BrowserRouter>

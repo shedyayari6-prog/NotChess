@@ -30,6 +30,22 @@ export const finishMatch = (db: Db, id: string, r: Result) => db.tx(async (q) =>
   if (finished[0]?.mode === 'ranked') await q(`select public.process_ranked($1)`, [id])
 })
 
+export async function reconcileRanked(db: Db) {
+  const pending = await db.query<{ id: string }>(`
+    select m.id from matches m
+    where m.mode = 'ranked' and m.status = 'finished'
+      and not (m.result_reason = 'agreement' and
+        (select count(*) from match_moves mm where mm.match_id = m.id) < 4)
+      and not exists (select 1 from rating_history h where h.match_id = m.id)
+    order by m.finished_at nulls first, m.created_at, m.id
+  `)
+  for (const { id } of pending) await db.tx(async (q) => {
+    const match = await q<{ id: string }>(
+      `select id from matches where id = $1 and mode = 'ranked' and status = 'finished' for update`, [id])
+    if (match.length) await q(`select public.process_ranked($1)`, [id])
+  })
+}
+
 export async function loadActive(db: Db, now: number): Promise<Match[]> {
   const rows = await db.query<any>(`select * from matches where status = 'active'`)
   return Promise.all(rows.map(async (r) => {

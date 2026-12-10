@@ -47,6 +47,15 @@ async function boot(extra: Partial<Parameters<typeof createHub>[0]> = {}) {
     verify: async (t) => (/^0{8}-/.test(t) ? { id: t } : null),
   })
   port = await hub.listen(0)
+  await waitForReady(port)
+}
+async function waitForReady(port: number) {
+  const end = Date.now() + 3000
+  while (Date.now() < end) {
+    if ((await fetch(`http://localhost:${port}/health`)).ok) return
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+  throw new Error('server did not become ready')
 }
 const tokenOf = (c: string) => c
 
@@ -83,12 +92,64 @@ beforeAll(async () => {
 }, 60_000)
 beforeEach(async () => {
   clock = 1_000_000
-  await pg.exec(`update matches set status = 'finished', result_reason = 'test' where status = 'active'`)
+  await pg.exec(`update matches set status = 'finished', mode = 'casual', result_reason = 'test' where status = 'active'`)
   await boot()
 })
 afterEach(async () => { open.forEach((c) => c.ws.terminate()); open = []; await hub.close() })
 
 describe('matches', () => {
+  it('serves health as not ready while active matches are restoring', async () => {
+    await hub.close()
+    let release!: () => void
+    let started!: () => void
+    const restoreGate = new Promise<void>((resolve) => { release = resolve })
+    const restoreStarted = new Promise<void>((resolve) => { started = resolve })
+    const delayedDb: Db = {
+      query: async <T>(sql: string, params?: unknown[]) => {
+        if (sql === `select * from matches where status = 'active'`) {
+          started()
+          await restoreGate
+        }
+        return db.query<T>(sql, params)
+      },
+      tx: (fn) => db.tx(fn),
+    }
+    hub = createHub({
+      db: delayedDb, now: () => clock, graceMs: 10_000, random: () => 0, noTimers: true,
+      verify: async (t) => (/^0{8}-/.test(t) ? { id: t } : null),
+    })
+    port = await hub.listen(0)
+    await restoreStarted
+
+    const startingHealth = await fetch(`http://localhost:${port}/health`)
+    expect(startingHealth.status).toBe(503)
+    expect(await startingHealth.json()).toMatchObject({ ok: false })
+
+    release()
+    await waitForReady(port)
+    expect((await fetch(`http://localhost:${port}/health`)).status).toBe(200)
+  })
+
+  it('reconciles finished ranked games missing rating history on server startup', async () => {
+    const id = (await pg.query<{ id: string }>(`insert into matches
+      (mode, classic, time_control, setup, white_ms, black_ms, turn_started_ms, status, winner, result_reason, finished_at)
+      values ('ranked', true, '5+3', '{}', 1000, 1000, 0, 'finished', 'w', 'checkmate', now())
+      returning id`)).rows[0].id
+    await pg.query(`insert into match_players values ($1, 'w', $2, '[]'), ($1, 'b', $3, '[]')`, [id, C, D])
+    await pg.query(`insert into match_moves select $1, n, '{}', 'x' from generate_series(0, 3) n`, [id])
+
+    await hub.close()
+    await boot()
+
+    let rows: unknown[] = []
+    for (let attempt = 0; attempt < 100; attempt++) {
+      rows = (await pg.query(`select player_id from rating_history where match_id = $1`, [id])).rows
+      if (rows.length === 2) break
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    expect(rows).toHaveLength(2)
+  })
+
   it('plays a full game between two accounts and stores it', async () => {
     const { a, b, sa, sb } = await pair({ mode: 'ranked' })
     expect([sa.match.you, sb.match.you, sa.match.mode]).toEqual(['w', 'b', 'ranked'])

@@ -94,7 +94,7 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="mx-auto flex w-full max-w-[min(100%,calc(100dvh-14rem))] min-w-0 flex-col gap-2">
         {row(them)}
-        <Board game={game} flipped={me === 'b'} onSelect={game.select} />
+        <Board game={game} flipped={me === 'b'} onSelect={game.select} onDrop={game.drop} />
         {row(me)}
       </div>
       <aside className="flex flex-col gap-3">

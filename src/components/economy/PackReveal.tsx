@@ -1,43 +1,145 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../Button'
 import { Art } from './PieceArt'
 import { CATALOG } from '../../data/catalog'
+import { useSettings } from '../../hooks/useSettings'
+import { play, type Sound } from '../../lib/sound'
 import type { PackReward } from '../../services/economy'
 import { cap, RARITY_COLOR } from '../../utils/economy'
 
-/** Cards start face down; each is flipped by the player or all at once. The rewards are already final (server-side). */
-export function PackReveal({ rewards, replayed, onClose }: { rewards: PackReward[]; replayed: boolean; onClose: () => void }) {
-  const [shown, setShown] = useState<boolean[]>(() => rewards.map(() => false))
-  const flip = (i: number) => setShown((s) => s.map((v, j) => v || j === i))
-  const all = shown.every(Boolean)
+type Phase = 'preparing' | 'charging' | 'burst' | 'revealing' | 'ready' | 'collected'
+const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythical']
+
+function revealSound(rarity: string): Sound {
+  const key = rarity.toLowerCase()
+  return key === 'uncommon' ? 'packRevealUncommon'
+    : key === 'rare' ? 'packRevealRare'
+      : key === 'epic' ? 'packRevealEpic'
+        : key === 'legendary' ? 'packRevealLegendary'
+          : key === 'mythical' ? 'packRevealMythical' : 'packRevealCommon'
+}
+
+/** Rewards are displayed only after the economy RPC has stored and returned them. */
+export function PackReveal({ rewards, replayed, packArtwork, onClose }: { rewards: PackReward[]; replayed: boolean; packArtwork?: string; onClose: () => void }) {
+  const settings = useSettings()
+  const [phase, setPhase] = useState<Phase>(() => settings.motion === 'full' ? 'preparing' : 'ready')
+  const [revealed, setRevealed] = useState(() => settings.motion === 'full' ? 0 : rewards.length)
+  const soundedStages = useRef(new Set<Phase>())
+  const highestRarity = rewards.reduce((highest, reward) => {
+    const rarity = reward.rarity.toLowerCase()
+    return RARITIES.indexOf(rarity) > RARITIES.indexOf(highest) ? rarity : highest
+  }, 'common')
+  const canClose = phase === 'collected' || (replayed && phase === 'ready')
+  const cinematic = phase === 'preparing' || phase === 'charging' || phase === 'burst'
+
+  useEffect(() => {
+    if (settings.motion !== 'full') {
+      setPhase('ready')
+      setRevealed(rewards.length)
+      return
+    }
+
+    let timer: number | undefined
+    if (phase === 'preparing') {
+      if (!soundedStages.current.has(phase)) { soundedStages.current.add(phase); play('packOpen') }
+      timer = window.setTimeout(() => setPhase('charging'), 700)
+    } else if (phase === 'charging') {
+      if (!soundedStages.current.has(phase)) { soundedStages.current.add(phase); play('packCharge') }
+      timer = window.setTimeout(() => setPhase('burst'), 1_150)
+    } else if (phase === 'burst') {
+      if (!soundedStages.current.has(phase)) { soundedStages.current.add(phase); play('packBurst') }
+      timer = window.setTimeout(() => setPhase('revealing'), 650)
+    } else if (phase === 'revealing') {
+      if (revealed >= rewards.length) {
+        setPhase('ready')
+      } else {
+        timer = window.setTimeout(() => {
+          setRevealed((count) => count + 1)
+          play(revealSound(rewards[revealed].rarity))
+        }, 620)
+      }
+    }
+    return () => { if (timer !== undefined) window.clearTimeout(timer) }
+  }, [phase, revealed, rewards, settings.motion])
+
+  const skip = () => {
+    setRevealed(rewards.length)
+    setPhase('ready')
+  }
+  const finish = () => {
+    if (phase === 'ready' && !replayed) {
+      play('packCollect')
+      setPhase('collected')
+    } else if (canClose) onClose()
+  }
+  const title = phase === 'preparing' ? 'A seal has been broken'
+    : phase === 'charging' ? 'The magic is gathering…'
+      : phase === 'burst' ? 'The pack is opening!'
+        : phase === 'revealing' ? 'The contents are emerging…'
+          : phase === 'collected' ? 'Added to your collection'
+            : 'Your rewards'
+
   return (
-    <div role="dialog" aria-modal aria-label="Pack opened" className="fixed inset-0 z-30 grid place-items-center overflow-y-auto bg-black/80 p-4" onKeyDown={(e) => e.key === 'Escape' && all && onClose()}>
-      <div className="w-full max-w-3xl space-y-4 rounded-xl border border-gold bg-surface p-4 text-center">
-        <h2 className="font-display text-3xl text-gold">{all ? 'Your rewards' : 'Tap a card to reveal'}</h2>
-        {replayed && <p role="status">This pack was already opened. These are its stored rewards.</p>}
-        <ul className="flex flex-wrap justify-center gap-3">
-          {rewards.map((r, i) => {
-            const p = CATALOG.find((c) => c.id === r.piece)
-            return (
-              <li key={i} className="w-36">
-                {shown[i] && p ? (
-                  <div className={`animate-reveal rounded-lg border-2 bg-bg p-2 motion-reduce:animate-none ${RARITY_COLOR[r.rarity] ?? ''}`}>
-                    <Art p={p} />
-                    <strong className="block">{p.name}</strong>
-                    <span className="block text-sm">{cap(r.rarity)}</span>
-                    <span className={`block text-sm ${r.duplicate ? 'text-sky-300' : 'text-gold'}`}>{r.duplicate ? `Duplicate → ${r.fragments} fragments` : 'New piece!'}</span>
-                  </div>
-                ) : (
-                  <button type="button" onClick={() => flip(i)} aria-label={`Reveal card ${i + 1}`}
-                    className="grid h-52 w-full cursor-pointer place-items-center rounded-lg border-2 border-purple bg-purple-dark text-5xl text-gold hover:border-gold focus-visible:outline-2 focus-visible:outline-gold">?</button>
-                )}
-              </li>
-            )
-          })}
-        </ul>
-        <div className="flex justify-center gap-2">
-          {!all && <Button onClick={() => setShown(rewards.map(() => true))}>Reveal all</Button>}
-          <Button autoFocus={all} disabled={!all} onClick={onClose}>Done</Button>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pack opening"
+      tabIndex={-1}
+      className={`pack-overlay pack-rarity-${highestRarity}`}
+      onKeyDown={(e) => { if (e.key === 'Escape' && canClose) onClose() }}
+    >
+      <div className="pack-dialog">
+        <h2 className="font-display text-3xl text-gold" aria-live="polite">{title}</h2>
+        <p className="sr-only" role="status">{phase === 'collected' ? 'Rewards added to your collection.' : ''}</p>
+        {replayed && <p role="status">This pack was already opened. Showing its stored rewards; nothing is charged again.</p>}
+
+        {cinematic && (
+          <div className={`pack-cinematic pack-stage-${phase}`} aria-hidden="true">
+            <span className="pack-energy-ring pack-energy-ring--one" />
+            <span className="pack-energy-ring pack-energy-ring--two" />
+            <div className="pack-cinematic-sigil">
+              {packArtwork ? <img src={packArtwork} alt="" /> : 'N'}
+            </div>
+            <span className="pack-cinematic-spark pack-cinematic-spark--one">✦</span>
+            <span className="pack-cinematic-spark pack-cinematic-spark--two">✧</span>
+            <span className="pack-cinematic-spark pack-cinematic-spark--three">✦</span>
+          </div>
+        )}
+
+        {!cinematic && (
+          <ul className="pack-reward-grid">
+            {rewards.map((reward, i) => {
+              const piece = CATALOG.find((item) => item.id === reward.piece)
+              const rarity = reward.rarity.toLowerCase()
+              const isRevealed = i < revealed
+              const isEntering = phase === 'revealing' && i === revealed - 1
+              return (
+                <li key={`${reward.piece}-${i}`} className={`pack-reward ${isRevealed ? `pack-reward--${rarity}` : 'pack-reward--back'} ${isEntering ? 'pack-reward--enter' : ''} ${phase === 'collected' ? 'pack-reward--collected' : ''}`}>
+                  {isRevealed ? (
+                    <div className={`pack-reward-card ${RARITY_COLOR[rarity] ?? ''}`}>
+                      {piece ? <Art p={piece} /> : <div className="pack-reward-placeholder" aria-hidden="true">✦</div>}
+                      <strong className="block">{piece?.name ?? cap(reward.piece)}</strong>
+                      <span className="block text-sm">{cap(reward.rarity)}</span>
+                      {piece && <p className="mt-1 text-xs text-slate-200">{piece.abilityText || piece.description}</p>}
+                      <span className={`mt-2 block text-sm ${reward.duplicate ? 'text-sky-300' : 'text-gold'}`}>
+                        {reward.duplicate ? `Duplicate → ${reward.fragments ?? 0} fragments` : 'New piece · Added to collection'}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="pack-card-back" aria-label={`Reward ${i + 1} is being revealed`}>
+                      <span>N</span><small>NOTCHESS</small>
+                    </div>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        <div className="flex flex-wrap justify-center gap-2">
+          {(cinematic || phase === 'revealing') && <Button autoFocus={phase === 'preparing'} playSound={false} onClick={skip}>Skip animation</Button>}
+          {phase === 'ready' && !replayed && <Button autoFocus playSound={false} variant="gold" onClick={finish}>Collect rewards</Button>}
+          {canClose && <Button autoFocus playSound={false} onClick={finish}>{replayed ? 'Close' : 'Done'}</Button>}
         </div>
       </div>
     </div>
