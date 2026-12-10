@@ -1,0 +1,59 @@
+import { useEffect, useState } from 'react'
+import { Button } from '../components/Button'
+import { Art } from '../components/economy/PieceArt'
+import { CATALOG } from '../data/catalog'
+import { useAuth } from '../hooks/useAuth'
+import { useEconomy } from '../hooks/useEconomy'
+import { loadCollection } from '../services/account'
+import { craftPiece, loadRarityValues, type RarityValue } from '../services/economy'
+import { cap, RARITY_COLOR } from '../utils/economy'
+
+export function CraftingPage() {
+  const id = useAuth().session!.user.id
+  const { wallet, setWallet } = useEconomy()
+  const [owned, setOwned] = useState<Set<string>>()
+  const [values, setValues] = useState<RarityValue[]>([])
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState('')
+  const [done, setDone] = useState('')
+  useEffect(() => {
+    Promise.all([loadCollection(id), loadRarityValues()]).then(([c, v]) => { setOwned(new Set(c.map((o) => o.piece_id))); setValues(v) }, (e: Error) => setError(e.message))
+  }, [id])
+  const craft = async (piece: string, currency: 'fragments' | 'gold') => {
+    if (busy) return
+    setBusy(piece); setError(''); setDone('')
+    try {
+      setWallet(await craftPiece(piece, currency))
+      setOwned((o) => new Set(o).add(piece)); setDone(`${CATALOG.find((p) => p.id === piece)?.name} added to your collection.`)
+    } catch (e) { setError((e as Error).message) } finally { setBusy('') }
+  }
+  if (!owned) return error ? <p role="alert">{error}</p> : <p role="status">Loading…</p>
+  const missing = CATALOG.filter((p) => !owned.has(p.id))
+  return (
+    <div className="space-y-4">
+      <h1 className="font-display text-3xl text-gold">Crafting</h1>
+      <p>Fragments: <strong className="text-sky-300">◈ {wallet?.fragments ?? '…'}</strong>. Duplicate pieces and missions give fragments. A crafted piece joins your collection like any other.</p>
+      {error && <p role="alert" className="rounded border border-red-500 p-2">{error}</p>}
+      {done && <p role="status" className="rounded border border-gold p-2">{done}</p>}
+      {!missing.length && <p>You own every piece.</p>}
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        {missing.map((p) => {
+          const v = values.find((r) => r.rarity === p.rarity.toLowerCase())
+          return (
+            <li key={p.id} className={`space-y-1 rounded-lg border-2 bg-surface p-2 text-center ${RARITY_COLOR[p.rarity.toLowerCase()]?.split(' ')[0]}`}>
+              <Art p={p} />
+              <strong>{p.name}</strong>
+              <span className="block text-sm">{cap(p.rarity.toLowerCase())}</span>
+              {v && (
+                <div className="flex flex-col gap-1">
+                  <Button disabled={Boolean(busy) || (wallet?.fragments ?? 0) < v.craft_fragments} onClick={() => craft(p.id, 'fragments')}>◈ {v.craft_fragments}</Button>
+                  <Button disabled={Boolean(busy) || (wallet?.gold ?? 0) < v.craft_gold} onClick={() => craft(p.id, 'gold')}>● {v.craft_gold}</Button>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}

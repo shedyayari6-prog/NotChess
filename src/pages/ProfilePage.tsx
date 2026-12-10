@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { Button } from '../components/Button'
 import { Field } from '../components/Field'
 import { CATALOG } from '../data/catalog'
@@ -33,6 +34,7 @@ export function ProfilePage() {
       <h1 className="font-display text-3xl text-gold">{profile.display_name}</h1>
       <p>{user.email}, joined {new Date(profile.created_at).toLocaleDateString()}</p>
       <p>Level {profile.level}, {profile.experience} XP</p>
+      <Link to="/stats" className="text-gold underline">Competitive rank and match history</Link>
       <p>Matches {stats.wins + stats.losses + stats.draws}: {stats.wins} wins, {stats.losses} losses, {stats.draws} draws</p>
       <Field label="Username" name="username" defaultValue={profile.username} pattern="[A-Za-z0-9_]{3,20}" />
       <Field label="Display name" name="display_name" defaultValue={profile.display_name} maxLength={40} />

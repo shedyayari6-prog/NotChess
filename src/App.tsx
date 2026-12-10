@@ -11,9 +11,13 @@ const page = <T extends string>(load: () => Promise<Record<T, React.ComponentTyp
 const ArmiesPage = page(() => import('./pages/ArmiesPage'), 'ArmiesPage')
 const ArmyBuilderPage = page(() => import('./pages/ArmyBuilderPage'), 'ArmyBuilderPage')
 const CollectionPage = page(() => import('./pages/CollectionPage'), 'CollectionPage')
+const LeaderboardPage = page(() => import('./pages/LeaderboardPage'), 'LeaderboardPage')
+const MissionsPage = page(() => import('./pages/MissionsPage'), 'MissionsPage')
 const OnlinePage = page(() => import('./pages/OnlinePage'), 'OnlinePage')
 const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
 const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage')
+const ShopPage = page(() => import('./pages/ShopPage'), 'ShopPage')
+const StatsPage = page(() => import('./pages/StatsPage'), 'StatsPage')
 
 function Account({ children, guarded }: { children: ReactNode; guarded?: boolean }) {
   const { session, loading } = useAuth()
@@ -39,7 +43,11 @@ export function App() {
         <Route path="/forgot-password" element={<Account><AuthPage key="forgot" mode="forgot" /></Account>} />
         <Route path="/reset-password" element={<Account><AuthPage key="reset" mode="reset" /></Account>} />
         <Route path="/profile" element={<Account guarded><ProfilePage /></Account>} />
+        <Route path="/stats" element={<Account guarded><StatsPage /></Account>} />
         <Route path="/collection" element={<Account guarded><CollectionPage /></Account>} />
+        <Route path="/shop" element={<Account guarded><ShopPage /></Account>} />
+        <Route path="/missions" element={<Account guarded><MissionsPage /></Account>} />
+        <Route path="/leaderboard" element={<Account guarded><LeaderboardPage /></Account>} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/online" element={<Account guarded><OnlinePage /></Account>} />
         <Route path="/armies" element={<Account guarded><ArmiesPage /></Account>} />

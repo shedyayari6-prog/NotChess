@@ -70,7 +70,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_hardening'])
+  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_economy', '20261211000000_hardening', '20261212000000_competitive', '20261213000000_ranked_experience'])
     await pg.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
   for (const [id, n] of [[A, 'alice'], [B, 'bob'], [C, 'carol'], [D, 'dave']])
     await pg.exec(`insert into auth.users values ('${id}', '{"username":"${n}"}')`)
@@ -100,6 +100,16 @@ describe('matches', () => {
     const row = (await db.query<any>(`select status, winner, result_reason, mode from matches order by created_at desc limit 1`))[0]
     expect(row).toMatchObject({ status: 'finished', winner: 'b', result_reason: 'checkmate', mode: 'ranked' })
     expect((await db.query(`select 1 from match_moves`)).length).toBeGreaterThanOrEqual(4)
+    const ratings = await db.query<any>(`select player_id, rating, wins, losses from ratings where player_id in ($1, $2) order by player_id`, [A, B])
+    expect(ratings).toEqual([
+      { player_id: A, rating: 984, wins: 0, losses: 1 },
+      { player_id: B, rating: 1016, wins: 1, losses: 0 },
+    ])
+    const xp = await db.query<any>(`select id, level, experience from profiles where id in ($1, $2) order by id`, [A, B])
+    expect(xp).toEqual([
+      { id: A, level: 1, experience: 10 },
+      { id: B, level: 1, experience: 50 },
+    ])
     a.send({ t: 'move', ply: 4, action: { from: 'a2', to: 'a3' } }); await a.error('no_match')
   })
 

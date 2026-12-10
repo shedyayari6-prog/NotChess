@@ -21,8 +21,14 @@ export const saveMove = (db: Db, m: Match, ply: number, notation: string) => db.
   await q(`insert into match_moves (match_id, ply, action, notation) values ($1,$2,$3,$4)`, [m.id, ply, JSON.stringify(m.actions[ply]), notation])
   await q(`update matches set white_ms=$2, black_ms=$3, turn_started_ms=$4 where id=$1`, [m.id, m.clock.w, m.clock.b, m.clock.since])
 })
-export const finishMatch = (db: Db, id: string, r: Result) => db.query(
-  `update matches set status='finished', winner=$2, result_reason=$3, finished_at=now() where id=$1 and status='active'`, [id, r.winner, r.reason])
+export const finishMatch = (db: Db, id: string, r: Result) => db.tx(async (q) => {
+  const finished = await q<{ mode: string }>(
+    `update matches set status='finished', winner=$2, result_reason=$3, finished_at=now()
+      where id=$1 and status='active' returning mode`,
+    [id, r.winner, r.reason],
+  )
+  if (finished[0]?.mode === 'ranked') await q(`select public.process_ranked($1)`, [id])
+})
 
 export async function loadActive(db: Db, now: number): Promise<Match[]> {
   const rows = await db.query<any>(`select * from matches where status = 'active'`)
