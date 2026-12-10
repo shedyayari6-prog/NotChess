@@ -68,6 +68,10 @@ export function useOnline(getToken: () => string | undefined) {
   useEffect(() => {
     const url = MULTIPLAYER_URL?.trim()
     if (!url) return
+    if (window.location.protocol === 'https:' && url.startsWith('ws:')) {
+      setError('Online play needs a secure wss:// server address.')
+      return
+    }
 
     let stopped = false
 

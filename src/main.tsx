@@ -3,14 +3,22 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router'
 import { App } from './App'
 import { AuthProvider } from './hooks/useAuth'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { getSettings, updateSettings } from './lib/settings'
+import { syncMusic } from './lib/sound'
 import './styles/index.css'
+
+updateSettings({})
+addEventListener('pointerdown', () => getSettings().music && syncMusic(), { once: true })
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
+      <ErrorBoundary>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </ErrorBoundary>
     </BrowserRouter>
   </StrictMode>,
 )

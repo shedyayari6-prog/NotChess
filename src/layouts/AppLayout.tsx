@@ -11,6 +11,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <nav className="mb-4 flex flex-wrap gap-4 font-bold">
         {link('/', 'Play')}
         {link('/collection', 'Collection')}
+        {link('/settings', 'Settings')}
         {session ? (
           <>
             {link('/online', 'Online')}

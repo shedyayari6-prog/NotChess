@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { useSettings } from '../../hooks/useSettings'
 import { PIECES } from '../../engine/pieces'
 import type { Snapshot, Square } from '../../engine/types'
 import { colorNames, PieceIcon, pieceNames } from './PieceIcon'
@@ -10,6 +12,8 @@ interface Props {
 const files = 'abcdefgh'
 
 export function Board({ game, flipped, onSelect }: Props) {
+  const showLegal = useSettings().showLegalMoves
+  const at = useMemo(() => new Map(game.pieces.map((p) => [p.square, p])), [game.pieces])
   const xy = (s: Square) => {
     const x = files.indexOf(s[0]), y = 8 - Number(s[1])
     return flipped ? [7 - x, 7 - y] : [x, y]
@@ -21,14 +25,14 @@ export function Board({ game, flipped, onSelect }: Props) {
   return (
     <div className="relative grid aspect-square w-full grid-cols-8 grid-rows-8 border-4 border-purple-dark select-none">
       {squares.map((sq, i) => {
-        const piece = game.pieces.find((p) => p.square === sq)
+        const piece = at.get(sq)
         const dark = (files.indexOf(sq[0]) + Number(sq[1])) % 2 === 1
         const last = game.lastMove?.from === sq || game.lastMove?.to === sq
         const check = game.inCheck && piece?.type === 'k' && piece.color === game.turn
-        const target = game.targets.some((t) => t.to === sq)
+        const target = showLegal && game.targets.some((t) => t.to === sq)
         const aimed = game.aim.includes(sq)
         const from = game.selected
-        const leap = target && from && game.pieces.find((p) => p.square === from)?.special === 'dragon'
+        const leap = target && from && at.get(from)?.special === 'dragon'
           && Math.abs((sq.charCodeAt(0) - from.charCodeAt(0)) * (Number(sq[1]) - Number(from[1]))) === 2
         const mark = check ? 'bg-red-600' : game.selected === sq ? 'bg-purple'
           : last ? (dark ? 'bg-[#b99a35]' : 'bg-[#f3df7a]') : dark ? 'bg-[#76589a]' : 'bg-[#e9e1f2]'

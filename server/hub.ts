@@ -17,8 +17,10 @@ export interface Deps {
   origins?: string[]        // allowed browser origins (empty = any)
   random?: () => number
   noTimers?: boolean        // tests drive tick() themselves
+  authTimeoutMs?: number    // sockets that never authenticate are closed
+  maxPerSecond?: number     // per-socket message budget
 }
-interface Conn { ws: WebSocket; userId?: string; alive: boolean }
+interface Conn { ws: WebSocket; userId?: string; alive: boolean; hits: number; windowStart: number }
 interface Entry { id: string; conn: Conn; army: string[]; classic: boolean; tc: TimeControl; key: string }
 
 class Err extends Error { constructor(public code: string, message: string) { super(message) } }
@@ -120,6 +122,7 @@ export function createHub(deps: Deps) {
     if (msg.t === 'auth') {
       const user = await deps.verify(String(msg.token)).catch(() => null)
       if (!user) { send(c.ws, { t: 'error', code: 'unauthenticated', message: 'Sign in again' }); return c.ws.close() }
+      if ((conns.get(user.id)?.size ?? 0) >= 5) { send(c.ws, { t: 'error', code: 'too_many_connections', message: 'Too many open tabs' }); return c.ws.close() }
       c.userId = user.id
       conns.set(user.id, (conns.get(user.id) ?? new Set()).add(c))
       send(c.ws, { t: 'ready' })
@@ -228,12 +231,18 @@ export function createHub(deps: Deps) {
     verifyClient: ({ origin }: { origin: string }) => !deps.origins?.length || deps.origins.includes(origin),
   })
   wss.on('connection', (ws: WebSocket, _req: IncomingMessage) => {
-    const c: Conn = { ws, alive: true }
+    const c: Conn = { ws, alive: true, hits: 0, windowStart: Date.now() }
+    const authTimer = setTimeout(() => { if (!c.userId) ws.close() }, deps.authTimeoutMs ?? 10_000)
+    ws.on('close', () => clearTimeout(authTimer))
     ws.on('pong', () => { c.alive = true })
     ws.on('close', () => onClose(c))
     ws.on('message', (raw) => {
+      const t = Date.now()
+      if (t - c.windowStart > 1000) { c.windowStart = t; c.hits = 0 }
+      if (++c.hits > (deps.maxPerSecond ?? 30)) { send(ws, { t: 'error', code: 'rate_limited', message: 'Slow down' }); return ws.close() }
       let msg: ClientMessage
       try { msg = JSON.parse(String(raw)) } catch { return send(ws, { t: 'error', code: 'bad_request', message: 'Invalid JSON' }) }
+      if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return send(ws, { t: 'error', code: 'bad_request', message: 'Invalid message' })
       handle(c, msg).catch((e) => {
         if (!(e instanceof Err)) console.error(e)
         send(ws, { t: 'error', code: e instanceof Err ? e.code : 'server', message: e instanceof Err ? e.message : 'Something went wrong' })

@@ -7,6 +7,7 @@ import { MoveHistory } from '../components/chess/MoveHistory'
 import { colorNames } from '../components/chess/PieceIcon'
 import { CATALOG } from '../data/catalog'
 import { useAuth } from '../hooks/useAuth'
+import { useGameSounds } from '../hooks/useGameSounds'
 import { useChessGame } from '../hooks/useChessGame'
 import { MULTIPLAYER_URL, useOnline } from '../hooks/useOnline'
 import { TIME_CONTROLS, type ClientMessage, type MatchView, type TimeControl } from '../online/protocol'
@@ -72,6 +73,7 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
     actions: match.actions, color: match.you, result: match.result,
     send: (action, ply) => send({ t: 'move', ply, action }),
   })
+  useGameSounds(game.history, game.result, game.inCheck, match.you)
   const [, setTick] = useState(0)
   const [confirm, setConfirm] = useState(false)
   const received = useMemo(() => Date.now(), [match]) // eslint-disable-line react-hooks/exhaustive-deps

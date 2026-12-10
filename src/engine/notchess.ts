@@ -157,7 +157,16 @@ function insufficient(s: State) {
   return !rest.length || (rest.length === 1 && 'nb'.includes(rest[0].type)) || rest.every((p) => p.type === 'b' && shade(p) === shade(rest[0]))
 }
 
+const replays = new WeakMap<Action[], { n: number; setup?: Setup; out: ReturnType<typeof replayUncached> }>()
 function replay(actions: Action[], setup?: Setup) {
+  const hit = replays.get(actions)
+  if (hit && hit.setup === setup && hit.n === actions.length) return hit.out
+  const out = replayUncached(actions, setup)
+  replays.set(actions, { n: actions.length, setup, out })
+  return out
+}
+
+function replayUncached(actions: Action[], setup?: Setup) {
   let s = create(setup)
   const history: string[] = [], captured: Snapshot['captured'] = { w: [], b: [] }
   const seen = new Map([[key(s), 1]])

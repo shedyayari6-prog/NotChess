@@ -1,15 +1,18 @@
-import type { ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from './hooks/useAuth'
 import { AppLayout } from './layouts/AppLayout'
 import { isSupabaseConfigured } from './lib/supabase'
-import { ArmiesPage } from './pages/ArmiesPage'
-import { ArmyBuilderPage } from './pages/ArmyBuilderPage'
 import { AuthPage } from './pages/AuthPage'
-import { CollectionPage } from './pages/CollectionPage'
 import { GamePage } from './pages/GamePage'
-import { OnlinePage } from './pages/OnlinePage'
-import { ProfilePage } from './pages/ProfilePage'
+
+const page = <T extends string>(load: () => Promise<Record<T, React.ComponentType>>, name: T) => lazy(() => load().then((m) => ({ default: m[name] })))
+const ArmiesPage = page(() => import('./pages/ArmiesPage'), 'ArmiesPage')
+const ArmyBuilderPage = page(() => import('./pages/ArmyBuilderPage'), 'ArmyBuilderPage')
+const CollectionPage = page(() => import('./pages/CollectionPage'), 'CollectionPage')
+const OnlinePage = page(() => import('./pages/OnlinePage'), 'OnlinePage')
+const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
+const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage')
 
 function Account({ children, guarded }: { children: ReactNode; guarded?: boolean }) {
   const { session, loading } = useAuth()
@@ -25,6 +28,8 @@ export function App() {
     <AppLayout>
       {/* Stays mounted so visiting another page does not lose the local game. */}
       <div hidden={!home}><GamePage /></div>
+      <Suspense fallback={<p role="status" className="animate-pulse">Loading…</p>}>
+      <div key={useLocation().pathname} className="animate-[page-in_0.2s_ease-out]">
       <Routes>
         <Route path="/" element={null} />
         <Route path="/login" element={<Account><AuthPage key="login" mode="login" /></Account>} />
@@ -33,12 +38,15 @@ export function App() {
         <Route path="/reset-password" element={<Account><AuthPage key="reset" mode="reset" /></Account>} />
         <Route path="/profile" element={<Account guarded><ProfilePage /></Account>} />
         <Route path="/collection" element={<Account guarded><CollectionPage /></Account>} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="/online" element={<Account guarded><OnlinePage /></Account>} />
         <Route path="/armies" element={<Account guarded><ArmiesPage /></Account>} />
         <Route path="/armies/new" element={<Account guarded><ArmyBuilderPage key="new" /></Account>} />
         <Route path="/armies/:id" element={<Account guarded><ArmyBuilderPage /></Account>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </div>
+      </Suspense>
     </AppLayout>
   )
 }

@@ -18,7 +18,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies'])
+  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_hardening'])
     await db.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
   await db.exec(`insert into auth.users values ('${A}', '{"username":"Alice"}'), ('${B}', '{"username":"alice"}')`)
 }, 30_000)
@@ -105,5 +105,12 @@ describe('armies', () => {
       await expect(as('authenticated', B, sql)).rejects.toThrow('permission denied')
     await expect(as('anon', '', `select public.save_army(null, 'x', ${arr(classicArmy())})`)).rejects.toThrow('permission denied')
     await expect(as('anon', '', 'select * from armies')).rejects.toThrow('permission denied')
+  })
+
+  it('caps armies per player', async () => {
+    const id = '00000000-0000-0000-0000-00000000000c'
+    await db.exec(`insert into auth.users values ('${id}', '{"username":"cap"}')`)
+    await db.exec(`insert into armies (user_id, name) select '${id}', 'a' || g from generate_series(1, 100) g`)
+    await expect(db.exec(`insert into armies (user_id, name) values ('${id}', 'one too many')`)).rejects.toThrow('Army limit')
   })
 })

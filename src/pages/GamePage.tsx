@@ -9,6 +9,7 @@ import { Board } from '../components/chess/Board'
 import { MoveHistory } from '../components/chess/MoveHistory'
 import { colorNames, PieceIcon, pieceNames } from '../components/chess/PieceIcon'
 import type { Color, Promotion } from '../engine/types'
+import { useGameSounds } from '../hooks/useGameSounds'
 import { useChessGame } from '../hooks/useChessGame'
 
 const DEMO = classicArmy()
@@ -36,6 +37,7 @@ export function GamePage() {
   const [showHistory, setShowHistory] = useState(true)
   const [ask, setAsk] = useState<Ask>()
   const name = (c: Color) => ((c === 'w') !== swapped ? 'Player 1' : 'Player 2')
+  useGameSounds(game.history, game.result, game.inCheck)
   const { result, turn } = game
   const over = Boolean(result)
 

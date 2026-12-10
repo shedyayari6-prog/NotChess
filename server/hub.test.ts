@@ -41,9 +41,9 @@ class Client {
   error = (code: string) => this.next('error', (m) => m.code === code)
 }
 
-async function boot() {
+async function boot(extra: Partial<Parameters<typeof createHub>[0]> = {}) {
   hub = createHub({
-    db, now: () => clock, graceMs: 10_000, random: () => 0, noTimers: true,
+    ...extra, db, now: () => clock, graceMs: 10_000, random: () => 0, noTimers: true,
     verify: async (t) => (/^0{8}-/.test(t) ? { id: t } : null),
   })
   port = await hub.listen(0)
@@ -70,7 +70,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches'])
+  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_hardening'])
     await pg.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
   for (const [id, n] of [[A, 'alice'], [B, 'bob'], [C, 'carol'], [D, 'dave']])
     await pg.exec(`insert into auth.users values ('${id}', '{"username":"${n}"}')`)
@@ -249,5 +249,24 @@ describe('matches', () => {
     expect((await as(C, `select * from match_players where match_id = '${sa.match.id}'`)).length).toBe(0)
     for (const sql of [`update matches set winner = 'w'`, `insert into match_moves values ('${sa.match.id}', 9, '{}', 'x')`, `delete from match_players`])
       await expect(as(A, sql)).rejects.toThrow('permission denied')
+  })
+
+  it('protects the socket layer', async () => {
+    const raw = async () => { const c = new Client(new WebSocket(`ws://localhost:${port}`)); await new Promise((r) => c.ws.once('open', r)); open.push(c); return c }
+    const a = await raw()
+    a.ws.send('null'); await a.error('bad_request')
+    a.ws.send('{"t":5}'); await a.error('bad_request')
+    a.ws.send('[1,2]'); await a.error('bad_request')
+    for (let i = 0; i < 5; i++) await Client.connect(A)
+    const sixth = new Client(new WebSocket(`ws://localhost:${port}`)); await new Promise((r) => sixth.ws.once('open', r))
+    sixth.send({ t: 'auth', token: A }); await sixth.error('too_many_connections')
+    await hub.close(); await boot({ maxPerSecond: 5 })
+    const flood = await raw()
+    for (let i = 0; i < 20; i++) flood.ws.send('{}')
+    await flood.error('rate_limited')
+    await new Promise((r) => flood.ws.once('close', r))
+    await hub.close(); await boot({ authTimeoutMs: 100 })
+    const idle = await raw()
+    await new Promise((r) => idle.ws.once('close', r))  // never authenticated, so it is dropped
   })
 })

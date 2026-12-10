@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { getSettings } from '../lib/settings'
 import { legalAbilities, legalMoves, snapshot } from '../engine/notchess'
 import type { Action, Color, Move, Promotion, Result, Setup, Square } from '../engine/types'
 
@@ -45,7 +46,7 @@ export function useChessGame(setup: Setup, online?: Online) {
       if (online && state.turn !== online.color) return setSelected(undefined)
       const target = targets.find((t) => t.to === square)
       if (selected && target) {
-        if (target.promotion) setPending({ from: selected, to: square })
+        if (target.promotion) getSettings().autoQueen ? commit({ from: selected, to: square, promotion: 'q' }) : setPending({ from: selected, to: square })
         else commit({ from: selected, to: square })
         return
       }
