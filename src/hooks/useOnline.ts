@@ -25,7 +25,13 @@ function isMatchView(value: unknown): value is MatchView {
     && typeof player.name === 'string'
     && Array.isArray(player.army)
     && player.army.every((id) => typeof id === 'string')
-    && typeof player.online === 'boolean')
+    && typeof player.online === 'boolean'
+    && isRecord(player.visuals)
+    && Object.values(player.visuals).every((visual) => isRecord(visual)
+      && typeof visual.id === 'string'
+      && typeof visual.name === 'string'
+      && (visual.imageUrl === null || typeof visual.imageUrl === 'string')
+      && (visual.palette === null || isRecord(visual.palette))))
 }
 
 function parseServerMessage(value: unknown): ServerMessage | undefined {

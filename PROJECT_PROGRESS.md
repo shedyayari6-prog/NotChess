@@ -58,7 +58,7 @@
 
 ## Phase 3: code complete (setup still pending), **not yet run against a real Supabase project**
 - Features: register, verify, log in/out, recovery, protected routes, profile (preset avatars), collection with filters, sorting and details, one-time welcome email.
-- Migration `20261208000000_accounts_collection.sql`: `profiles`, `player_stats`, `pieces` (12), `player_pieces`; RLS on all; signup trigger grants the 16 standard pieces; specials stay locked.
+- Migration `20261208000000_accounts_collection.sql`: `profiles`, `player_stats`, `pieces`, `player_pieces`; RLS on all; signup trigger grants the 16 standard pieces; specials stay locked. The Sacreficer rook is added by `20261214000000_sacreficer.sql`.
 - Policies: own-row reads; update own username/display name/avatar only; catalog read-only; no client writes to stats or ownership.
 - Edge Function: `send-welcome`. Templates: `supabase/templates/`.
 - Added: `App.tsx`, `data/catalog.ts`, `services/account.ts`, `hooks/useAuth.tsx`, account pages, `utils/collection.ts`, `vercel.json`, tests.

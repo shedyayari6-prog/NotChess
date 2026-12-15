@@ -30,7 +30,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_economy', '20261212000000_competitive', '20261213000000_ranked_experience'])
+  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_economy', '20261212000000_competitive', '20261213000000_ranked_experience', '20261214000000_sacreficer', '20261215000000_arcane_machine', '20261216000000_arcane_fragment_price', '20261220000000_notpawn_pass', '20261221000000_notpawn_pass_themes', '20261222000000_piece_skins'])
     await db.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
   await db.exec(`insert into auth.users select ('00000000-0000-0000-0000-' || lpad(to_hex(n), 12, '0'))::uuid, jsonb_build_object('username', 'user' || n) from generate_series(1, 20) n`)
 }, 60_000)

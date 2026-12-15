@@ -7,7 +7,7 @@ import { snapshot } from '../src/engine/notchess'
 import type { Action, Color, Result, Snapshot } from '../src/engine/types'
 import { TIME_CONTROLS, type ClientMessage, type MatchView, type ServerMessage, type TimeControl } from '../src/online/protocol'
 import type { Db } from './db'
-import { createMatch, displayName, finishMatch, loadActive, loadValidArmy, reconcileRanked, saveMove, type Match } from './store'
+import { createMatch, displayName, finishMatch, loadActive, loadPlayerVisuals, loadValidArmy, reconcileRanked, saveMove, type Match } from './store'
 
 export interface Deps {
   db: Db
@@ -29,6 +29,12 @@ const sq = (v: unknown): v is string => typeof v === 'string' && /^[a-h][1-8]$/.
 
 function clean(a: any): Action | undefined {
   if (!sq(a?.from)) return
+  if (Array.isArray(a.sacrifices)) {
+    return sq(a.target) && a.sacrifices.length >= 1 && a.sacrifices.length <= 15
+      && a.sacrifices.every(sq) && new Set(a.sacrifices).size === a.sacrifices.length
+      && !a.sacrifices.includes(a.target)
+      ? { from: a.from, sacrifices: a.sacrifices, target: a.target } : undefined
+  }
   if (Array.isArray(a.picks)) return a.picks.length >= 1 && a.picks.length <= 2 && a.picks.every(sq) ? { from: a.from, picks: a.picks } : undefined
   if (!sq(a.to)) return
   if (a.promotion === undefined) return { from: a.from, to: a.to }
@@ -62,7 +68,10 @@ export function createHub(deps: Deps) {
     const snap = snaps.get(m.id)!
     return {
       id: m.id, mode: m.mode, classic: m.classic, tc: m.tc, you: colorOf(m, id), setup: m.setup, actions: m.actions,
-      players: (['w', 'b'] as const).map((c) => ({ color: c, name: m.players[c].name, army: m.players[c].army, online: isOnline(m.players[c].id) })),
+      players: (['w', 'b'] as const).map((c) => ({
+        color: c, name: m.players[c].name, army: m.players[c].army, online: isOnline(m.players[c].id),
+        visuals: m.players[c].visuals,
+      })),
       clock: { w: remaining(m, 'w'), b: remaining(m, 'b'), running: m.result ? undefined : snap.turn, now: now() },
       result: m.result, drawOffer: m.drawOffer,
     }
@@ -85,11 +94,15 @@ export function createHub(deps: Deps) {
   async function begin(a: Entry, b: Entry, mode: Match['mode']) {
     const [w, bl] = rnd() < 0.5 ? [a, b] : [b, a]
     const [ms] = TIME_CONTROLS[a.tc]
+    const [whiteName, blackName, whiteVisuals, blackVisuals] = await Promise.all([
+      displayName(db, w.id), displayName(db, bl.id),
+      loadPlayerVisuals(db, w.id), loadPlayerVisuals(db, bl.id),
+    ])
     const m: Match = {
       id: randomUUID(), mode, classic: a.classic, tc: a.tc, setup: a.classic ? {} : armiesToSetup(w.army, bl.army),
       players: {
-        w: { id: w.id, name: await displayName(db, w.id), army: w.army },
-        b: { id: bl.id, name: await displayName(db, bl.id), army: bl.army },
+        w: { id: w.id, name: whiteName, army: w.army, visuals: whiteVisuals },
+        b: { id: bl.id, name: blackName, army: bl.army, visuals: blackVisuals },
       },
       actions: [], clock: { w: ms, b: ms, since: now() }, offline: {},
     }

@@ -18,14 +18,34 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_hardening'])
+  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_economy', '20261211000000_hardening', '20261212000000_competitive', '20261213000000_ranked_experience', '20261214000000_sacreficer', '20261215000000_arcane_machine', '20261216000000_arcane_fragment_price', '20261217000000_bomber', '20261218000000_legendary_horses', '20261219000000_legendary_horse_artwork', '20261220000000_notpawn_pass', '20261221000000_notpawn_pass_themes', '20261222000000_piece_skins', '20261223000000_notpawn_golden_king'])
     await db.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
   await db.exec(`insert into auth.users values ('${A}', '{"username":"Alice"}'), ('${B}', '{"username":"alice"}')`)
 }, 30_000)
 
 describe('database', () => {
-  it('seeds 12 pieces and creates profiles with starter pieces only', async () => {
-    expect((await rows('select * from pieces')).length).toBe(12)
+  it('extends the existing skin catalog without replacing its palette cosmetics', async () => {
+    expect(await rows(`select count(*)::int count from cosmetics where active and target_piece = '*' and palette is not null`))
+      .toEqual([{ count: 4 }])
+    expect(await rows(`select id, target_piece, unlock_method from cosmetics where image_url is not null`))
+      .toEqual([{ id: 'goldenking', target_piece: 'k', unlock_method: 'pass' }])
+  })
+  it('seeds the Sacreficer and creates profiles with starter pieces only', async () => {
+    expect((await rows('select * from pieces')).length).toBe(16)
+    expect(await rows(`select deployment_class, artwork_url from pieces where id = 'sacreficer'`))
+      .toEqual([{ deployment_class: 'rook', artwork_url: '/assets/pieces/special/mvp/Sacrificateur.png' }])
+    expect(await rows(`select deployment_class, rarity, ability_type, artwork_url from pieces where id = 'bomber'`))
+      .toEqual([{ deployment_class: 'pawn', rarity: 'epic', ability_type: 'triggered', artwork_url: '/assets/pieces/special/mvp/The Bomber.png' }])
+    expect(await rows(`select deployment_class, rarity, movement_type, ability_type from pieces where id in ('shadowHorse', 'iceHorse') order by id`))
+      .toEqual([
+        { deployment_class: 'knight', rarity: 'legendary', movement_type: 'Knight', ability_type: 'triggered' },
+        { deployment_class: 'knight', rarity: 'legendary', movement_type: 'Knight', ability_type: 'triggered' },
+      ])
+    expect(await rows(`select id, artwork_url from pieces where id in ('shadowHorse', 'iceHorse') order by id`))
+      .toEqual([
+        { id: 'iceHorse', artwork_url: '/assets/pieces/special/mvp/Ice Horse.png' },
+        { id: 'shadowHorse', artwork_url: '/assets/pieces/special/mvp/Shadow Horse.png' },
+      ])
     expect((await rows('select username from profiles order by id'))[0].username).toBe('alice')
     const owned = await rows(`select sum(quantity)::int n, count(*)::int kinds from player_pieces where player_id = '${A}'`)
     expect(owned[0]).toEqual({ n: 16, kinds: 6 })
@@ -75,13 +95,31 @@ describe('armies', () => {
     ['unknown piece', army([2, 'ghost']), 'fit'],
   ]
   it.each(cases)('database and client agree: %s', async (_, slots, error) => {
-    const client = validateArmy(slots as string[], new Set(['dragon', 'phoenix', 'wizard', 'guardian', 'teleporter', 'iceMage']))
+    const client = validateArmy(slots as string[], new Set(['dragon', 'phoenix', 'wizard', 'guardian', 'teleporter', 'iceMage', 'sacreficer', 'shadowHorse', 'iceHorse']))
     expect(client.length === 0).toBe(!error)
     if (!error) expect((await save(A, slots)).id).toBeTruthy()
     else await expect(save(A, slots)).rejects.toThrow(error)
   })
   it('rejects pieces the player does not own', async () => {
     await expect(save(B, army([3, 'dragon']))).rejects.toThrow('do not own')
+  })
+  it('accepts Sacreficer only in a rook slot when owned', async () => {
+    const slots = army([0, 'sacreficer'])
+    expect(validateArmy(slots, new Set(['sacreficer']))).toEqual([])
+    expect((await save(A, slots)).id).toBeTruthy()
+    expect(validateArmy(army([1, 'sacreficer']), new Set(['sacreficer']))).toContain('Sacreficer does not fit slot 2')
+  })
+  it('accepts The Bomber only in a pawn slot when owned', async () => {
+    const slots = army([8, 'bomber'])
+    expect(validateArmy(slots, new Set(['bomber']))).toEqual([])
+    expect((await save(A, slots)).id).toBeTruthy()
+    expect(validateArmy(army([0, 'bomber']), new Set(['bomber']))).toContain('The Bomber does not fit slot 1')
+  })
+  it('accepts both Legendary Horses in Knight slots when owned', async () => {
+    const slots = army([1, 'shadowHorse'], [6, 'iceHorse'])
+    expect(validateArmy(slots, new Set(['shadowHorse', 'iceHorse']))).toEqual([])
+    expect((await save(A, slots)).id).toBeTruthy()
+    expect(validateArmy(army([0, 'shadowHorse']), new Set(['shadowHorse']))).toContain('Shadow Horse does not fit slot 1')
   })
   it('edits, duplicates, defaults and deletes', async () => {
     const { id } = await save(A, classicArmy(), 'null', 'Main')

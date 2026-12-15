@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { legalAbilities, legalMoves, snapshot } from './notchess'
+import { legalAbilities, legalMoves, legalSacrificePieces, legalSacrificeTargets, snapshot } from './notchess'
+import { PIECES } from './pieces'
 import type { Action, Kind, Setup } from './types'
 
 const acts = (s: string): Action[] => s.split(' ').filter(Boolean).map((t) => t.includes(':')
@@ -14,6 +15,13 @@ const rounds = (n: number, a: string, b: string) => {
   const flip = (m: string) => m.slice(2) + m.slice(0, 2)
   return Array.from({ length: n }, (_, i) => (i % 2 ? `${flip(a)} ${flip(b)}` : `${a} ${b}`)).join(' ')
 }
+
+it('uses the supplied PNG artwork paths for both legendary horses', () => {
+  expect([PIECES.shadowHorse.art, PIECES.iceHorse.art]).toEqual([
+    '/assets/pieces/special/mvp/Shadow Horse.png',
+    '/assets/pieces/special/mvp/Ice Horse.png',
+  ])
+})
 
 describe('Teleporter', () => {
   const g = set('4r2k/8/8/8/8/P7/8/4K3 w', { a3: 'teleporter' })
@@ -113,5 +121,151 @@ describe('Ice Mage', () => {
     expect(options(duel, 'e3', 'c1:e3')).toEqual([])
     const wait = (n: number) => `c1:e3 e8d8 ${rounds(n - 1, 'g1g2', 'd8e8')}`.trim()
     expect([cooldown(g, wait(1)), cooldown(g, wait(5))]).toEqual([4, 0])
+  })
+})
+
+describe('Sacreficer', () => {
+  const g = set('4k3/5rnp/8/8/8/3B4/1PP5/K1R5 w', { c1: 'sacreficer' })
+  it('is available only within four king-steps and lists no King as a sacrifice', () => {
+    expect(legalSacrificePieces([], 'c1', g)).toEqual(expect.arrayContaining(['b2', 'c1', 'c2', 'd3']))
+    expect(legalSacrificePieces([], 'e5', set('4k3/8/8/8/8/8/8/K3R2R w', { h1: 'sacreficer' }))).toEqual([])
+    expect(legalSacrificePieces([], 'e1', set('4k3/8/8/8/8/8/8/K3R2R w', { e1: 'sacreficer' }))).toContain('e1')
+    expect(legalSacrificePieces([], 'a1', g)).not.toContain('a1')
+  })
+
+  it('enforces the 1.5x value threshold, including the Sacreficer itself', () => {
+    expect(legalSacrificeTargets([], 'c1', ['b2', 'c2'], g)).toEqual(['h7'])
+    expect(legalSacrificeTargets([], 'c1', ['c1'], g)).toEqual(['g7', 'h7'])
+    expect(legalSacrificeTargets([], 'c1', ['c1', 'd3'], g)).toEqual(['f7', 'g7', 'h7'])
+  })
+
+  it('never sacrifices or targets a King, and rejects enemy or duplicate sacrifices', () => {
+    expect(legalSacrificeTargets([], 'c1', ['c1', 'd3', 'b2', 'c2'], g)).not.toContain('e8')
+    for (const action of [
+      { from: 'c1', sacrifices: ['a1'], target: 'h7' },
+      { from: 'c1', sacrifices: ['g7'], target: 'h7' },
+      { from: 'c1', sacrifices: ['c1', 'c1'], target: 'h7' },
+      { from: 'c1', sacrifices: ['c1', 'd3', 'b2', 'c2'], target: 'e8' },
+      { from: 'c1', sacrifices: ['b2'], target: 'c2' },
+    ]) expect(() => snapshot([action], g)).toThrow('Illegal action')
+  })
+
+  it('removes all sacrifices and the target, records the capture, and ends the turn', () => {
+    const state = snapshot([{ from: 'c1', sacrifices: ['b2', 'c2'], target: 'h7' }], g)
+    expect(state.pieces.map((p) => p.square).sort()).toEqual(['a1', 'c1', 'd3', 'e8', 'f7', 'g7'])
+    expect(state.captured.b).toEqual(['p'])
+    expect(state.turn).toBe('b')
+    expect(state.sacrificeEffect).toBe(true)
+    expect(state.affected).toEqual(['b2', 'c2', 'h7'])
+  })
+
+  it('cannot leave its King in check by sacrificing a blocker', () => {
+    const pinned = set('r3k3/7p/8/8/8/8/P7/KR6 w', { b1: 'sacreficer' })
+    expect(legalSacrificeTargets([], 'b1', ['a2', 'b1'], pinned)).toEqual([])
+  })
+})
+
+describe('The Bomber', () => {
+  it('removes a capturing Knight and records both losses', () => {
+    const g = set('4k3/8/8/3p4/1N6/8/8/4K3 w', { d5: 'bomber' })
+    const s = run(g, 'b4d5')
+    expect(s.pieces.map((p) => p.square).sort()).toEqual(['e1', 'e8'])
+    expect(s.captured).toEqual({ w: ['n'], b: ['p'] })
+    expect(s.lastMove).toMatchObject({ from: 'b4', to: 'd5', captured: 'p' })
+    expect(s.events).toContain("The Bomber's Deadly Payload removed both pieces.")
+  })
+
+  it('removes a capturing Bishop and records both losses', () => {
+    const g = set('4k3/6b1/8/8/3P4/8/8/4K3 b', { d4: 'bomber' })
+    const s = run(g, 'g7d4')
+    expect(s.pieces.map((p) => p.square).sort()).toEqual(['e1', 'e8'])
+    expect(s.captured).toEqual({ w: ['p'], b: ['b'] })
+  })
+
+  it('lets a King capture it without removing the King', () => {
+    const g = set('4k3/8/8/8/8/8/3p4/4K3 w', { d2: 'bomber' })
+    const s = run(g, 'e1d2')
+    expect(s.pieces.map((p) => [p.type, p.square]).sort()).toEqual([['k', 'd2'], ['k', 'e8']])
+    expect(s.captured).toEqual({ w: [], b: ['p'] })
+  })
+
+  it('cannot capture a King', () => {
+    const g = set('8/8/8/3k4/4p3/8/8/4K3 w', { e4: 'bomber' })
+    expect(legalMoves([], 'e4', g).map((m) => m.to)).not.toContain('d5')
+    expect(() => run(g, 'e4d5')).toThrow('Illegal action')
+  })
+})
+
+describe('Shadow Horse', () => {
+  const g = set('4k3/8/8/8/r3N3/8/8/7K b', { e4: 'shadowHorse' })
+
+  it('survives a non-King capture under the attacker and can escape next turn', () => {
+    const captured = run(g, 'a4e4')
+    const shadow = captured.pieces.find((p) => p.special === 'shadowHorse')
+    expect([shadow?.square, shadow?.hidden, captured.pieces.find((p) => p.type === 'r')?.square]).toEqual(['e4', true, 'e4'])
+    expect(captured.effects.map((e) => e.type)).toEqual(['shadowEscape'])
+    expect(captured.captured.b).toEqual([])
+    expect(captured.lastMove).toMatchObject({ captured: 'n' })
+    expect(legalMoves(acts('a4e4'), 'e4', g).map((m) => m.to)).toContain('f6')
+
+    const escaped = run(g, 'a4e4 e4f6')
+    expect(escaped.pieces.find((p) => p.special === 'shadowHorse')).toMatchObject({ square: 'f6', hidden: false })
+    expect(escaped.pieces.find((p) => p.type === 'r' && p.color === 'b')?.square).toBe('e4')
+    expect(escaped.effects).toEqual([])
+  })
+
+  it('is eliminated if its owner makes another move, and a King capture does not activate it', () => {
+    const skipped = run(g, 'a4e4 h1g1')
+    expect(skipped.pieces.some((p) => p.special === 'shadowHorse')).toBe(false)
+    expect(skipped.events).toContain('Shadow Horse was eliminated because it did not escape this turn.')
+
+    const kingCapture = run(set('8/8/8/3k4/4N3/8/8/4K3 b', { e4: 'shadowHorse' }), 'd5e4')
+    expect(kingCapture.pieces.some((p) => p.type === 'k' && p.square === 'e4')).toBe(true)
+    expect(kingCapture.effects).toEqual([])
+  })
+
+  it('cannot capture a King', () => {
+    const position = set('8/8/3k4/8/4N3/8/8/4K3 w', { e4: 'shadowHorse' })
+    expect(legalMoves([], 'e4', position).map((m) => m.to)).not.toContain('d6')
+    expect(() => run(position, 'e4d6')).toThrow('Illegal action')
+  })
+})
+
+describe('Ice Horse', () => {
+  it('lays a two-square trail, freezes an enemy for its turn, then expires', () => {
+    const g = set('4k3/8/8/8/2b5/2N5/8/4K3 w', { c3: 'iceHorse', c4: 'wizard' })
+    const s = run(g, 'c3d5')
+    expect(s.effects).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'iceTrail', squares: ['c4', 'c5'], turns: 1 }),
+      expect.objectContaining({ type: 'frozen', pieceId: 'c4', owner: 'b', turns: 1 }),
+    ]))
+    expect(legalMoves(acts('c3d5'), 'c4', g)).toEqual([])
+    expect(legalAbilities(acts('c3d5'), 'c4', g)).toEqual([])
+
+    const afterBlack = run(g, 'c3d5 e8d8')
+    expect(afterBlack.effects).toEqual([])
+  })
+
+  it('blocks other pieces from crossing the trail but does not trap or freeze the King', () => {
+    const rookGame = set('4k3/8/2r5/8/8/2N5/8/4K3 w', { c3: 'iceHorse' })
+    const rookMoves = legalMoves(acts('c3d5'), 'c6', rookGame).map((m) => m.to)
+    expect(rookMoves).not.toContain('c5')
+    expect(rookMoves).not.toContain('c4')
+
+    const kingGame = set('8/8/2k5/8/8/2N5/8/4K3 w', { c3: 'iceHorse' })
+    const state = run(kingGame, 'c3d5')
+    expect(state.effects.some((e) => e.type === 'frozen' && e.pieceId === 'c6')).toBe(false)
+    expect(legalMoves(acts('c3d5'), 'c6', kingGame).map((m) => m.to)).toContain('c5')
+  })
+
+  it('does not let Telekinesis bypass frozen-square movement restrictions', () => {
+    const g = set('2b1k3/8/8/8/1n6/8/8/1N2K3 w', { b1: 'iceHorse', c8: 'wizard' })
+    expect(options(g, 'c8', 'b1c3')).not.toContain('b4-b3')
+  })
+
+  it('cannot capture a King', () => {
+    const position = set('8/8/3k4/8/4N3/8/8/4K3 w', { e4: 'iceHorse' })
+    expect(legalMoves([], 'e4', position).map((m) => m.to)).not.toContain('d6')
+    expect(() => run(position, 'e4d6')).toThrow('Illegal action')
   })
 })

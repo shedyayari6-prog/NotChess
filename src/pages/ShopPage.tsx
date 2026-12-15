@@ -3,9 +3,12 @@ import { Link } from 'react-router'
 import { Button } from '../components/Button'
 import { PackReveal } from '../components/economy/PackReveal'
 import { CurrencyIcon } from '../components/economy/CurrencyIcon'
+import { PieceIcon } from '../components/chess/PieceIcon'
 import { useEconomy } from '../hooks/useEconomy'
 import { buyCosmetic, loadOdds, loadOwnedCosmetics, loadPacks, loadRarityValues, openPack, type Odds, type PackResult, type PackType, type RarityValue } from '../services/economy'
-import { cap, newKey, price, RARITY_COLOR } from '../utils/economy'
+import type { Kind } from '../engine/types'
+import { CATALOG, CLASS_NAMES } from '../data/catalog'
+import { cap, newKey, price, RARITY_COLOR, safeImageUrl, safePalette } from '../utils/economy'
 
 const PACK_ART: Record<PackType['tier'], string> = {
   free: '/assets/commun.png',
@@ -14,7 +17,7 @@ const PACK_ART: Record<PackType['tier'], string> = {
 }
 
 export function ShopPage() {
-  const { wallet, setWallet, cosmetics } = useEconomy()
+  const { wallet, setWallet, cosmetics, skinError } = useEconomy()
   const [packs, setPacks] = useState<PackType[]>()
   const [rarities, setRarities] = useState<RarityValue[]>([])
   const [owned, setOwned] = useState<string[]>([])
@@ -53,6 +56,7 @@ export function ShopPage() {
     <div className="space-y-6">
       <h1 className="font-display text-3xl text-gold">Shop</h1>
       {error && <p role="alert" className="rounded border border-red-500 p-2">{error}</p>}
+      {skinError && <p role="alert" className="rounded border border-red-500 p-2">{skinError}</p>}
       {error && Object.keys(keys.current).length > 0 && <p role="status" className="text-sm text-slate-200">Retrying this pack reuses the same request, so a completed opening will not charge you twice.</p>}
       <section aria-labelledby="packs" className="space-y-3">
         <h2 id="packs" className="font-display text-2xl">Reward packs</h2>
@@ -97,17 +101,30 @@ export function ShopPage() {
       </section>
       <section aria-labelledby="skins" className="space-y-3">
         <h2 id="skins" className="font-display text-2xl">Piece skins</h2>
-        <p className="text-sm">Skins change colours only, never movement or abilities. <Link to="/cosmetics" className="text-gold underline">Your cosmetics</Link></p>
+        <p className="text-sm">Skins change appearance only, never movement or abilities. <Link to="/cosmetics" className="text-gold underline">Customize your pieces</Link></p>
         <ul className="grid gap-3 sm:grid-cols-2 md:grid-cols-4">
-          {cosmetics.map((c) => (
+          {cosmetics.filter((cosmetic) => cosmetic.active && cosmetic.unlock_method === 'shop').map((c) => {
+            const previewPiece = c.target_piece === '*'
+              ? CATALOG.find((piece) => piece.id === 'king')!
+              : CATALOG.find((piece) => piece.id === c.target_piece)!
+            const preview = {
+              id: c.id, name: c.name, imageUrl: safeImageUrl(c.image_url) ?? null,
+              palette: safePalette(c.palette) ?? null,
+            }
+            return (
             <li key={c.id} className="space-y-1 rounded-lg border border-purple-dark bg-surface p-3">
+              <div className="mx-auto grid size-20 place-items-center rounded-lg border border-gold/40 bg-black/25 p-2">
+                <PieceIcon type={previewPiece.class} color="w" special={previewPiece.isSpecial ? previewPiece.id as Kind : undefined} visual={preview} />
+              </div>
               <strong>{c.name}</strong> <span className={`text-sm ${RARITY_COLOR[c.rarity]?.split(' ')[1]}`}>{cap(c.rarity)}</span>
               <p className="text-sm">{c.description}</p>
+              <p className="text-xs text-slate-400">{c.target_piece === '*' ? (c.image_url ? 'All pieces' : 'All standard pieces') : `For ${previewPiece.isSpecial ? previewPiece.name : CLASS_NAMES[previewPiece.class]}`}</p>
               {owned.includes(c.id) ? <p className="text-gold">Owned</p>
                 : <Button disabled={Boolean(busy) || !afford(c.price_currency, c.price)} onClick={() => buy(c.id)}>Buy · <CurrencyIcon currency={c.price_currency} /> {price(c.price, c.price_currency)}</Button>}
             </li>
-          ))}
+          )})}
         </ul>
+        {!cosmetics.some((cosmetic) => cosmetic.active && cosmetic.unlock_method === 'shop') && <p>No skins are currently available in the shop.</p>}
       </section>
       {result && <PackReveal rewards={result.rewards} replayed={result.replayed}
         packArtwork={PACK_ART[packs?.find((p) => p.id === result.pack)?.tier ?? 'standard']}

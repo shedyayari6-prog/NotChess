@@ -83,6 +83,7 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
   const left = (c: 'w' | 'b') => Math.max(0, match.clock[c] - (match.clock.running === c ? Date.now() - received : 0))
   const me = match.you, them = me === 'w' ? 'b' : 'w'
   const who = (c: 'w' | 'b') => match.players.find((p) => p.color === c)!
+  const visuals = { w: who('w').visuals, b: who('b').visuals }
   const row = (c: 'w' | 'b') => (
     <PlayerBar name={who(c).name} label={c === me ? 'you' : colorNames[c]} color={c} online={who(c).online} active={match.clock.running === c} clock={fmt(left(c))} />
   )
@@ -94,7 +95,7 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="mx-auto flex w-full max-w-[min(100%,calc(100dvh-14rem))] min-w-0 flex-col gap-2">
         {row(them)}
-        <Board game={game} flipped={me === 'b'} onSelect={game.select} onDrop={game.drop} />
+        <Board game={game} flipped={me === 'b'} visuals={visuals} onSelect={game.select} onDrop={game.drop} />
         {row(me)}
       </div>
       <aside className="flex flex-col gap-3">

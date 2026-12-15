@@ -4,10 +4,10 @@ import { useAuth } from '../hooks/useAuth'
 import { CurrencyBar } from '../components/economy/CurrencyBar'
 
 const SCENES: [string, string][] = [
-  ['/shop', 'shop'], ['/collection', 'collection'], ['/armies', 'army_builder'], ['/online', 'matchmaking'],
-  ['/play', 'matchmaking'], ['/profile', 'profile'], ['/', 'main_menu'],
+  ['/arcade', 'shop'], ['/shop', 'shop'], ['/collection', 'collection'], ['/armies', 'army_builder'], ['/online', 'matchmaking'],
+  ['/play', 'matchmaking'], ['/pass', 'main_menu'], ['/profile', 'profile'], ['/', 'main_menu'],
 ]
-const TABS = [['/', '🏰', 'Home'], ['/online', '⚔️', 'Battle'], ['/collection', '🃏', 'Cards'], ['/armies', '🛡️', 'Armies']] as const
+const TABS = [['/', '🏰', 'Home'], ['/online', '⚔️', 'Battle'], ['/collection', '🃏', 'Cards'], ['/arcade', '✨', 'Arcade'], ['/pass', '♟️', 'Pass'], ['/armies', '🛡️', 'Armies']] as const
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { session } = useAuth()

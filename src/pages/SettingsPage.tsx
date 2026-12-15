@@ -3,7 +3,7 @@ import { Button } from '../components/Button'
 import { Field } from '../components/Field'
 import { useAuth } from '../hooks/useAuth'
 import { useSettings } from '../hooks/useSettings'
-import { type Settings, updateSettings } from '../lib/settings'
+import { BOARD_THEMES, type Settings, updateSettings } from '../lib/settings'
 import { play } from '../lib/sound'
 import { logout, setPassword } from '../services/account'
 
@@ -42,6 +42,19 @@ export function SettingsPage() {
       </section>
       <section className="panel space-y-2 p-4"><h2 className="font-display text-xl">Gameplay</h2>
         {toggle('showLegalMoves', 'Show legal move dots')}{toggle('autoQueen', 'Always promote pawns to a Queen')}
+      </section>
+      <section className="panel space-y-3 p-4">
+        <h2 className="font-display text-xl">Board theme</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" role="group" aria-label="Board theme">
+          {BOARD_THEMES.map((theme) => (
+            <button key={theme.id} type="button" aria-pressed={s.boardTheme === theme.id}
+              onClick={() => updateSettings({ boardTheme: theme.id })}
+              className={`overflow-hidden rounded-lg border-2 text-left transition ${s.boardTheme === theme.id ? 'border-gold shadow-[0_0_14px_rgba(250,204,21,.4)]' : 'border-purple-dark opacity-80 hover:opacity-100'}`}>
+              <img src={theme.art} alt="" className="aspect-[4/5] w-full object-cover" />
+              <span className="block p-2 text-sm font-bold">{theme.name}</span>
+            </button>
+          ))}
+        </div>
       </section>
       <section className="panel space-y-2 p-4"><h2 className="font-display text-xl">Account</h2>
         {email ? (

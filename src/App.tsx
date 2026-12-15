@@ -10,9 +10,11 @@ import { HomePage } from './pages/HomePage'
 const page = <T extends string>(load: () => Promise<Record<T, React.ComponentType>>, name: T) => lazy(() => load().then((m) => ({ default: m[name] })))
 const ArmiesPage = page(() => import('./pages/ArmiesPage'), 'ArmiesPage')
 const ArmyBuilderPage = page(() => import('./pages/ArmyBuilderPage'), 'ArmyBuilderPage')
+const ArcaneMachinePage = page(() => import('./pages/ArcaneMachinePage'), 'ArcaneMachinePage')
 const CollectionPage = page(() => import('./pages/CollectionPage'), 'CollectionPage')
 const LeaderboardPage = page(() => import('./pages/LeaderboardPage'), 'LeaderboardPage')
 const MissionsPage = page(() => import('./pages/MissionsPage'), 'MissionsPage')
+const NotPawnPassPage = page(() => import('./pages/NotPawnPassPage'), 'NotPawnPassPage')
 const OnlinePage = page(() => import('./pages/OnlinePage'), 'OnlinePage')
 const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
 const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage')
@@ -46,7 +48,9 @@ export function App() {
         <Route path="/stats" element={<Account guarded><StatsPage /></Account>} />
         <Route path="/collection" element={<Account guarded><CollectionPage /></Account>} />
         <Route path="/shop" element={<Account guarded><ShopPage /></Account>} />
+        <Route path="/arcade" element={<Account guarded><ArcaneMachinePage /></Account>} />
         <Route path="/missions" element={<Account guarded><MissionsPage /></Account>} />
+        <Route path="/pass" element={<Account guarded><NotPawnPassPage /></Account>} />
         <Route path="/leaderboard" element={<Account guarded><LeaderboardPage /></Account>} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/online" element={<Account guarded><OnlinePage /></Account>} />

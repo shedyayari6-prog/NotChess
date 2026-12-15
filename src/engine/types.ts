@@ -3,14 +3,15 @@ export type Color = 'w' | 'b'
 export type PieceType = 'k' | 'q' | 'r' | 'b' | 'n' | 'p'
 export type Promotion = 'q' | 'r' | 'b' | 'n'
 export type Square = string
-export interface Piece { id: string; type: PieceType; color: Color; square: Square; special?: Kind; home?: Square; reborn?: boolean }
+export interface Piece { id: string; type: PieceType; color: Color; square: Square; special?: Kind; home?: Square; reborn?: boolean; hidden?: boolean }
 export interface Move { from: Square; to: Square; promotion?: Promotion; picks?: undefined }
 export interface Ability { from: Square; picks: Square[] }
-export type Action = Move | Ability
-export type Kind = 'teleporter' | 'guardian' | 'dragon' | 'phoenix' | 'wizard' | 'iceMage'
+export interface SacrificeAction { from: Square; sacrifices: Square[]; target: Square }
+export type Action = Move | Ability | SacrificeAction
+export type Kind = 'teleporter' | 'guardian' | 'bomber' | 'shadowHorse' | 'iceHorse' | 'dragon' | 'phoenix' | 'wizard' | 'iceMage' | 'sacreficer'
 export interface Effect {
-  id: string; pieceId: string; type: 'cooldown' | 'frozen' | 'resurrect'; owner: Color
-  created: number; turns: number; expires: 'turnStart' | 'turnEnd'; piece?: Piece
+  id: string; pieceId: string; type: 'cooldown' | 'frozen' | 'resurrect' | 'shadowEscape' | 'iceTrail'; owner: Color
+  created: number; turns: number; expires: 'turnStart' | 'turnEnd'; piece?: Piece; squares?: Square[]
 }
 export type Setup = string | { fen?: string; specials?: Record<Square, Kind> }
 export type DrawReason =
@@ -28,6 +29,7 @@ export interface Snapshot {
   affected: Square[]
   history: string[]
   lastMove?: Move & { captured?: PieceType }
+  sacrificeEffect?: boolean
   captured: Record<Color, PieceType[]> // keyed by the colour that was lost
   result?: Result
   claim?: 'threefold repetition' | 'fifty-move rule'

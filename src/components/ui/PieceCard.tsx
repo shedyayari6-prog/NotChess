@@ -20,7 +20,7 @@ export function PieceCard({ piece: p, owned = true, count, selected, compact, ..
         {!compact && (
           <span className="block px-2 py-1 text-xs leading-tight">
             <b className="text-gold">{CLASS_NAMES[p.class]}</b>
-            <span className="block opacity-80">{p.isSpecial ? `${p.ability}${p.cooldown ? ` · ⏳${p.cooldown}` : ''}` : 'Standard'}</span>
+            <span className="block opacity-80">{p.isSpecial ? `${p.species ? `${p.species} · ` : ''}${p.ability}${p.cooldown ? ` · ⏳${p.cooldown}` : ''}` : 'Standard'}</span>
           </span>
         )}
         {count !== undefined && owned && <span className="absolute top-1 right-1 rounded-full border-2 border-gold bg-purple-dark px-1.5 text-xs font-extrabold">×{count}</span>}

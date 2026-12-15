@@ -4,9 +4,9 @@ import { useAuth } from '../hooks/useAuth'
 import { loadProfile, type Profile } from '../services/account'
 
 const online = Boolean(import.meta.env.VITE_MULTIPLAYER_URL)
-const pieces = ['teleporter', 'guardian', 'dragon', 'phoenix', 'wizard', 'ice_mage']
+const pieces = ['teleporter', 'guardian', 'dragon', 'phoenix', 'wizard', 'ice_mage', 'Sacrificateur']
 const TILES = [
-  ['/collection', '🃏', 'Collection'], ['/armies', '🛡️', 'Army Builder'], ['/play', '♟️', 'Pass & Play'], ['/settings', '⚙️', 'Settings'],
+  ['/collection', '🃏', 'Collection'], ['/armies', '🛡️', 'Army Builder'], ['/arcade', '✨', 'Arcane Machine'], ['/play', '♟️', 'Pass & Play'], ['/settings', '⚙️', 'Settings'],
   ['/shop', '🛒', 'Shop'], ['/missions', '📜', 'Missions'], ['/leaderboard', '🏆', 'Leaderboard'],
 ] as const
 
@@ -53,7 +53,7 @@ export function HomePage() {
           {pieces.map((id) => (
             <li key={id} className="rounded-lg border border-purple-dark bg-surface p-2">
               <img src={`/assets/pieces/special/mvp/${id}.png`} alt="" className="mx-auto h-32 object-contain" />
-              <span className="capitalize">{id.replace('_', ' ')}</span>
+              <span className="capitalize">{id === 'Sacrificateur' ? 'Sacreficer' : id.replace('_', ' ')}</span>
             </li>
           ))}
         </ul>

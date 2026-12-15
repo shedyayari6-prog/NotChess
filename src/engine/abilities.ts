@@ -1,5 +1,5 @@
 // Active ability targeting and execution. Each option is the list of squares the player picks.
-import { AROUND, DIAG, has, inCheck, offset, pieceAt, type State } from './board'
+import { AROUND, DIAG, frozenSquare, has, inCheck, offset, pieceAt, type State } from './board'
 import { PIECES } from './pieces'
 import type { Piece, Square } from './types'
 
@@ -12,7 +12,8 @@ export function abilityTargets(s: State, p: Piece): Square[][] {
   if (kind === 'kingExchange') {
     const king = s.pieces.find((q) => q.type === 'k' && q.color === p.color)
     // A pawn may not be swapped onto its promotion rank.
-    if (king && inCheck(s, p.color) && king.square[1] !== (p.color === 'w' ? '8' : '1')) out.push([king.square])
+    if (king && inCheck(s, p.color) && king.square[1] !== (p.color === 'w' ? '8' : '1') && !frozenSquare(s, king.square, p))
+      out.push([king.square])
   } else if (kind === 'freeze') {
     for (const [dx, dy] of DIAG) {
       for (let i = 1; i <= 3; i++) {
@@ -24,12 +25,12 @@ export function abilityTargets(s: State, p: Piece): Square[][] {
         }
       }
     }
-  } else {
+  } else if (kind === 'telekinesis') {
     for (const t of s.pieces) {
       if (t.color !== p.color || t.type === 'k' || has(s, t, 'frozen')) continue
       for (const [dx, dy] of AROUND) {
         const to = offset(t.square, dx, dy)
-        if (to && !pieceAt(s, to) && !(t.type === 'p' && lastRank(to))) out.push([t.square, to])
+        if (to && !pieceAt(s, to) && !frozenSquare(s, to, t) && !(t.type === 'p' && lastRank(to))) out.push([t.square, to])
       }
     }
   }
@@ -46,6 +47,6 @@ export function useAbility(s: State, p: Piece, picks: Square[]) {
   })
   if (def.active === 'kingExchange') [p.square, target.square] = [target.square, p.square]
   else if (def.active === 'telekinesis') target.square = picks[1]
-  else add(target, 'frozen', 1)
-  add(p, 'cooldown', def.cooldown!)
+  else if (def.active === 'freeze') add(target, 'frozen', 1)
+  if (def.cooldown) add(p, 'cooldown', def.cooldown)
 }

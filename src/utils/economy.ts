@@ -20,6 +20,11 @@ export function safePalette(p: unknown): Palette | undefined {
   const w = side((p as Palette | undefined)?.w), b = side((p as Palette | undefined)?.b)
   return w && b ? { w, b } : undefined
 }
+export function safeImageUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 2048) return undefined
+  if (value.startsWith('/') && !value.startsWith('//')) return value
+  return /^https:\/\//i.test(value) ? value : undefined
+}
 /** Time until the next UTC midnight / UTC Monday, for mission reset labels. */
 export function resetsIn(kind: 'daily' | 'weekly', now = new Date()) {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + (kind === 'daily' ? 1 : (8 - (now.getUTCDay() || 7)))))

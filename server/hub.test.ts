@@ -3,6 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import WebSocket from 'ws'
 import { classicArmy } from '../src/army/rules'
+import { snapshot } from '../src/engine/notchess'
 import type { Db } from './db'
 import { createHub } from './hub'
 
@@ -79,16 +80,26 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_economy', '20261211000000_hardening', '20261212000000_competitive', '20261213000000_ranked_experience'])
+  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_economy', '20261211000000_hardening', '20261212000000_competitive', '20261213000000_ranked_experience', '20261214000000_sacreficer', '20261215000000_arcane_machine', '20261216000000_arcane_fragment_price', '20261217000000_bomber', '20261218000000_legendary_horses', '20261219000000_legendary_horse_artwork', '20261220000000_notpawn_pass', '20261221000000_notpawn_pass_themes', '20261222000000_piece_skins'])
     await pg.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
   for (const [id, n] of [[A, 'alice'], [B, 'bob'], [C, 'carol'], [D, 'dave']])
     await pg.exec(`insert into auth.users values ('${id}', '{"username":"${n}"}')`)
   for (const id of [A, B]) await pg.exec(`insert into player_pieces (player_id, piece_id, quantity, acquisition_source) select '${id}', id, 1, 'test' from pieces where is_special`)
-  const slots = classicArmy(); slots[3] = 'dragon'; slots[5] = 'wizard'
+  const slots = classicArmy(); slots[0] = 'sacreficer'; slots[3] = 'dragon'; slots[5] = 'wizard'
   for (const [name, owner] of [['A', A], ['B', B], ['C', C]]) {  // C owns no specials; rows are inserted directly
     armyIds[name] = ((await pg.query<{ id: string }>(`insert into armies (user_id, name) values ($1, 'x') returning id`, [owner])).rows[0]).id
     await pg.query(`insert into army_slots select $1, pos::int - 1, pid from unnest($2::text[]) with ordinality s(pid, pos)`, [armyIds[name], slots])
   }
+  const whiteSlots = classicArmy(), bomberSlots = classicArmy()
+  bomberSlots[13] = 'bomber'
+  for (const [name, owner, army] of [['Classic', A, whiteSlots], ['Bomber', B, bomberSlots]] as const) {
+    armyIds[name] = ((await pg.query<{ id: string }>(`insert into armies (user_id, name) values ($1, 'x') returning id`, [owner])).rows[0]).id
+    await pg.query(`insert into army_slots select $1, pos::int - 1, pid from unnest($2::text[]) with ordinality s(pid, pos)`, [armyIds[name], army])
+  }
+  const iceSlots = classicArmy()
+  iceSlots[1] = 'iceHorse'
+  armyIds.Ice = ((await pg.query<{ id: string }>(`insert into armies (user_id, name) values ($1, 'Ice') returning id`, [A])).rows[0]).id
+  await pg.query(`insert into army_slots select $1, pos::int - 1, pid from unnest($2::text[]) with ordinality s(pid, pos)`, [armyIds.Ice, iceSlots])
 }, 60_000)
 beforeEach(async () => {
   clock = 1_000_000
@@ -174,6 +185,55 @@ describe('matches', () => {
     a.send({ t: 'move', ply: 4, action: { from: 'a2', to: 'a3' } }); await a.error('no_match')
   })
 
+  it('sends each player’s equipped visuals to both clients and freezes them for the match', async () => {
+    await db.query(`insert into player_cosmetics (player_id, cosmetic_id, source)
+      values ($1, 'royal_amethyst', 'test'), ($2, 'ember_forge', 'test')`, [A, B])
+    await db.query(`insert into player_equipped_skins (player_id, target_piece, cosmetic_id)
+      values ($1, 'q', 'royal_amethyst'), ($2, '*', 'ember_forge')`, [A, B])
+    const { a, b, sa, sb } = await pair()
+    const alice = sa.match.players.find((p: any) => p.name === 'alice')!
+    const bob = sa.match.players.find((p: any) => p.name === 'bob')!
+    expect(alice.visuals.q).toMatchObject({ id: 'royal_amethyst', name: 'Royal Amethyst', imageUrl: null })
+    expect(bob.visuals['*']).toMatchObject({ id: 'ember_forge', name: 'Ember Forge', imageUrl: null })
+    expect(sb.match.players.map((p: any) => p.visuals)).toEqual(sa.match.players.map((p: any) => p.visuals))
+
+    await db.query(`update player_equipped_skins set cosmetic_id = 'frostbound' where player_id = $1`, [A])
+    const next = await play(a, [b], 0, 'e2', 'e4')
+    expect(next.players.find((p: any) => p.name === 'alice')!.visuals.q.id).toBe('royal_amethyst')
+  })
+
+  it('validates a Bomber capture and relays the same resulting actions to both clients', async () => {
+    const { a, b } = await pair({ classic: false, ids: [armyIds.Classic, armyIds.Bomber] })
+    await play(a, [b], 0, 'e2', 'e4')
+    await play(b, [a], 1, 'f7', 'f5')
+
+    a.send({ t: 'move', ply: 2, action: { from: 'e4', to: 'f5' } })
+    const [white, black] = await Promise.all([
+      a.next('state', (m) => m.match.actions.length === 3),
+      b.next('state', (m) => m.match.actions.length === 3),
+    ])
+    expect(white.match.actions).toEqual(black.match.actions)
+    const whiteBoard = snapshot(white.match.actions, white.match.setup)
+    const blackBoard = snapshot(black.match.actions, black.match.setup)
+    expect(whiteBoard.pieces).toEqual(blackBoard.pieces)
+    expect(whiteBoard.pieces.some((p) => p.square === 'f5')).toBe(false)
+    expect(whiteBoard.captured).toEqual({ w: ['p'], b: ['p'] })
+  })
+
+  it('synchronizes Ice Horse trail effects to both multiplayer clients', async () => {
+    const { a, b } = await pair({ classic: false, ids: [armyIds.Ice, armyIds.Bomber] })
+    a.send({ t: 'move', ply: 0, action: { from: 'b1', to: 'c3' } })
+    const [white, black] = await Promise.all([
+      a.next('state', (m) => m.match.actions.length === 1),
+      b.next('state', (m) => m.match.actions.length === 1),
+    ])
+    const whiteState = snapshot(white.match.actions, white.match.setup)
+    const blackState = snapshot(black.match.actions, black.match.setup)
+    expect(black.match.actions).toEqual(white.match.actions)
+    expect(blackState.effects).toEqual(whiteState.effects)
+    expect(whiteState.effects).toContainEqual(expect.objectContaining({ type: 'iceTrail', squares: ['b2', 'b3'] }))
+  })
+
   it('handles the queue: cancel, double entry, self-match, separate modes', async () => {
     const a = await Client.connect(A), a2 = await Client.connect(A), b = await Client.connect(B)
     const q = { t: 'queue', mode: 'casual', classic: true, tc: '5+3' }
@@ -232,6 +292,28 @@ describe('matches', () => {
     a.send({ t: 'move', ply: 0, action: { from: 'f1', picks: ['a2', 'a3'] } })
     const s = await b.next('state', (m) => m.match.actions.length === 1)
     expect(s.match.actions[0].picks).toEqual(['a2', 'a3'])
+  })
+
+  it('validates Sacrifice Ritual actions on the server and synchronizes them', async () => {
+    const { a, b } = await pair({ classic: false, ids: [armyIds.A, armyIds.B] })
+    for (const action of [
+      { from: 'a1', sacrifices: ['a2'], target: 'a7' },
+      { from: 'a1', sacrifices: ['a1'], target: 'e8' },
+      { from: 'a1', sacrifices: ['e1'], target: 'a7' },
+      { from: 'a1', sacrifices: ['a1', 'a1'], target: 'a7' },
+    ]) {
+      a.send({ t: 'move', ply: 0, action })
+      await a.error(action.sacrifices.length === 2 ? 'bad_action' : 'illegal')
+    }
+    const ritual = { from: 'a1', sacrifices: ['a1'], target: 'a7' }
+    a.send({ t: 'move', ply: 0, action: ritual })
+    const [white, black] = await Promise.all([
+      a.next('state', (m) => m.match.actions.length === 1),
+      b.next('state', (m) => m.match.actions.length === 1),
+    ])
+    expect(white.match.actions).toEqual([ritual])
+    expect(black.match.actions).toEqual([ritual])
+    expect(snapshot(white.match.actions, white.match.setup).pieces.some((p) => p.square === 'a7')).toBe(false)
   })
 
   it('keeps authoritative clocks with increment, flagging and no client input', async () => {
