@@ -15,7 +15,7 @@
 
 ## 3. Frontend (Vercel)
 - [ ] Env: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_MULTIPLAYER_URL=wss://<server>`.
-- [ ] `vercel.json` provides routing, security headers and a CSP. If you add other API hosts, extend `connect-src`.
+- [ ] `vercel.json` provides routing, security headers and a CSP. If Supabase project or asset hosts change, update `img-src` for Storage images and `connect-src` for API calls.
 
 ## 4. Smoke test after deploy
 Register, verify email, log in, build an army, queue two accounts (normal and private window), play a few moves, resign, refresh mid-match, reset password.
