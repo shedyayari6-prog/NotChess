@@ -29,11 +29,9 @@ const sq = (v: unknown): v is string => typeof v === 'string' && /^[a-h][1-8]$/.
 
 function clean(a: any): Action | undefined {
   if (!sq(a?.from)) return
-  if (Array.isArray(a.sacrifices)) {
-    return sq(a.target) && a.sacrifices.length >= 1 && a.sacrifices.length <= 15
-      && a.sacrifices.every(sq) && new Set(a.sacrifices).size === a.sacrifices.length
-      && !a.sacrifices.includes(a.target)
-      ? { from: a.from, sacrifices: a.sacrifices, target: a.target } : undefined
+  if (a.stoneWall === true) {
+    return sq(a.to) && sq(a.rook)
+      ? { from: a.from, to: a.to, rook: a.rook, stoneWall: true } : undefined
   }
   if (Array.isArray(a.picks)) return a.picks.length >= 1 && a.picks.length <= 2 && a.picks.every(sq) ? { from: a.from, picks: a.picks } : undefined
   if (!sq(a.to)) return

@@ -2,13 +2,10 @@
 import { abilityTargets, useAbility } from './abilities'
 import { AROUND, attacked, frozenSquare, has, inCheck, moverAt, offset, other, pieceAt, reach, type State } from './board'
 import { PIECES } from './pieces'
-import type { Action, Color, Move, Piece, PieceType, Promotion, Result, SacrificeAction, Setup, Snapshot, Square } from './types'
+import type { Action, Color, Move, Piece, PieceType, Promotion, Result, Setup, Snapshot, Square, StoneWallAction } from './types'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const PROMOTIONS: Promotion[] = ['q', 'r', 'b', 'n']
-const VALUES: Record<PieceType, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 }
-
-export const pieceValue = (type: PieceType) => VALUES[type]
 
 function create(setup: Setup = {}): State {
   const { fen = START, specials = {} } = typeof setup === 'string' ? { fen: setup } : setup
@@ -28,6 +25,15 @@ function create(setup: Setup = {}): State {
 }
 
 const clone = (s: State): State => ({ ...s, pieces: s.pieces.map((p) => ({ ...p })), effects: s.effects.map((e) => ({ ...e })), events: [] })
+const isStoneWallAction = (a: Action): a is StoneWallAction => 'stoneWall' in a
+function wallSquares(center: Square): Square[] {
+  const squares: Square[] = []
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+    const square = offset(center, dx, dy)
+    if (square) squares.push(square)
+  }
+  return squares
+}
 
 function castles(s: State, king: Piece): Square[] {
   const rank = king.color === 'w' ? '1' : '8', foe = other(king.color)
@@ -68,15 +74,7 @@ function execute(s: State, a: Action) {
       n.events.push('Shadow Horse was eliminated because it did not escape this turn.')
     }
   }
-  if ('sacrifices' in a) {
-    const target = pieceAt(n, a.target)
-    if (target) captured = [target]
-    const removed = new Set([...a.sacrifices, a.target])
-    n.pieces = n.pieces.filter((q) => !removed.has(q.square))
-    const removedIds = new Set(s.pieces.filter((q) => removed.has(q.square)).map((q) => q.id))
-    n.effects = n.effects.filter((e) => !removedIds.has(e.pieceId))
-    pawnOrCapture = true
-  } else if (a.picks) {
+  if (a.picks) {
     useAbility(n, p, a.picks)
   } else {
     pawnOrCapture = p.type === 'p'
@@ -121,7 +119,15 @@ function execute(s: State, a: Action) {
       if (p.type === 'p' && Math.abs(+a.to[1] - +a.from[1]) === 2) n.ep = a.from[0] + (+a.from[1] + +a.to[1]) / 2
       if (!bomberCapture && p.type === 'k' && Math.abs(a.to.charCodeAt(0) - a.from.charCodeAt(0)) === 2) {
         const short = a.to[0] === 'g'
-        pieceAt(n, (short ? 'h' : 'a') + a.to[1])!.square = (short ? 'f' : 'd') + a.to[1]
+        const rook = pieceAt(n, (short ? 'h' : 'a') + a.to[1])!
+        rook.square = (short ? 'f' : 'd') + a.to[1]
+        if (isStoneWallAction(a)) {
+          n.effects.push({
+            id: `stone-wall-${p.id}-${n.ply}`, pieceId: p.id, type: 'stoneWall', owner: p.color,
+            created: n.ply, turns: 3, expires: 'turnEnd', squares: wallSquares(a.to),
+          })
+          n.events.push('The Sacreficer raised a Stone Wall for 3 full rounds.')
+        }
       }
       if (!bomberCapture) {
         p.square = a.to
@@ -146,7 +152,7 @@ function execute(s: State, a: Action) {
     const home = (sq: Square, t: PieceType) => pieceAt(n, sq)?.type === t
     return home('e' + rank, 'k') && home((c.toLowerCase() === 'k' ? 'h' : 'a') + rank, 'r')
   }).join('') || '-'
-  if ('sacrifices' in a || a.picks) n.ep = undefined
+  if (a.picks) n.ep = undefined
   n.half = pawnOrCapture ? 0 : n.half + 1
   return { n, captured, captureForNotation, guarded }
 }
@@ -167,54 +173,14 @@ function abilitiesFrom(s: State, from: Square) {
   return abilityTargets(s, p).map((picks) => ({ from, picks })).filter((a) => safe(s, a))
 }
 
-function canRitual(s: State, p: Piece | undefined): p is Piece {
-  if (!p || p.special !== 'sacreficer' || p.color !== s.turn || has(s, p, 'frozen')) return false
-  const king = s.pieces.find((q) => q.type === 'k' && q.color === p.color)
-  if (!king) return false
-  const distance = Math.max(Math.abs(p.square.charCodeAt(0) - king.square.charCodeAt(0)), Math.abs(+p.square[1] - +king.square[1]))
-  return distance <= 4
-}
-
-function friendlySacrifices(s: State, p: Piece): Piece[] {
-  return s.pieces.filter((q) => q.color === p.color && q.type !== 'k' && !q.hidden)
-}
-
-function targetsForSacrifice(s: State, a: SacrificeAction): Square[] {
-  const p = pieceAt(s, a.from)
-  if (!canRitual(s, p) || !Array.isArray(a.sacrifices) || a.sacrifices.length === 0
-    || new Set(a.sacrifices).size !== a.sacrifices.length) return []
-  const allies = a.sacrifices.map((sq) => pieceAt(s, sq))
-  if (allies.some((q) => !q || q.color !== p.color || q.type === 'k')) return []
-  const total = allies.reduce((sum, q) => sum + VALUES[q!.type], 0)
-  return s.pieces.filter((q) => q.color !== p.color && q.type !== 'k' && total * 2 >= VALUES[q.type] * 3)
-    .map((q) => q.square)
-}
-
-function hasSacrificeAction(s: State, p: Piece): boolean {
-  const sacrifices = friendlySacrifices(s, p)
-  const targets = s.pieces.filter((q) => q.color !== p.color && q.type !== 'k')
-  if (!targets.length || !sacrifices.length) return false
-  const suffix: number[] = Array(sacrifices.length + 1).fill(0)
-  for (let i = sacrifices.length - 1; i >= 0; i--) suffix[i] = suffix[i + 1] + VALUES[sacrifices[i].type]
-  const search = (i: number, picked: Square[], total: number): boolean => {
-    if (targets.some((q) => total * 2 >= VALUES[q.type] * 3)) {
-      for (const target of targets) {
-        if (total * 2 >= VALUES[target.type] * 3
-          && safe(s, { from: p.square, sacrifices: picked, target: target.square })) return true
-      }
-    }
-    if (i === sacrifices.length || !targets.some((q) => (total + suffix[i]) * 2 >= VALUES[q.type] * 3)) return false
-    return search(i + 1, [...picked, sacrifices[i].square], total + VALUES[sacrifices[i].type])
-      || search(i + 1, picked, total)
-  }
-  return search(0, [], 0)
-}
-
 const stuck = (s: State) => !s.pieces.some((p) => p.color === s.turn
-  && (movesFrom(s, p.square).length || abilitiesFrom(s, p.square).length || canRitual(s, p) && hasSacrificeAction(s, p)))
+  && (movesFrom(s, p.square).length || abilitiesFrom(s, p.square).length))
 
 function tick(s: State, color: Color, when: 'turnStart' | 'turnEnd') {
-  for (const e of s.effects) if (e.owner === color && e.expires === when) e.turns--
+  for (const e of s.effects) {
+    const tickingColor = e.type === 'stoneWall' ? other(e.owner) : e.owner
+    if (tickingColor === color && e.expires === when) e.turns--
+  }
   const done = s.effects.filter((e) => e.turns <= 0)
   s.effects = s.effects.filter((e) => e.turns > 0)
   return done
@@ -238,7 +204,7 @@ function endTurn(s: State) {
 
 function notation(s: State, a: Action, n: State, guarded: boolean, captured: Piece[] = [], captureForNotation?: Piece) {
   const p = moverAt(s, a.from)!
-  if ('sacrifices' in a) return `${PIECES[p.special!].ability}: ${a.sacrifices.join('+')}->${a.target}`
+  if (isStoneWallAction(a)) return `${a.to[0] === 'g' ? 'O-O' : 'O-O-O'} (Stone Wall)`
   if (a.picks) return `${PIECES[p.special!].ability}: ${a.picks.join('-')}`
   if (p.type === 'k' && Math.abs(a.to.charCodeAt(0) - a.from.charCodeAt(0)) === 2) return a.to[0] === 'g' ? 'O-O' : 'O-O-O'
   const takes = captured.length > 0 || guarded || Boolean(captureForNotation)
@@ -277,10 +243,10 @@ function replayUncached(actions: Action[], setup?: Setup) {
   let s = create(setup)
   const history: string[] = [], captured: Snapshot['captured'] = { w: [], b: [] }
   const seen = new Map([[key(s), 1]])
-  let lastMove: Snapshot['lastMove'], affected: Square[] = [], sacrificeEffect = false
+  let lastMove: Snapshot['lastMove'], affected: Square[] = []
   for (const a of actions) {
-    const legal = 'sacrifices' in a
-      ? targetsForSacrifice(s, a).includes(a.target) && safe(s, a)
+    const legal = isStoneWallAction(a)
+      ? validStoneWallCastle(s, a) && safe(s, a)
       : a.picks
         ? abilitiesFrom(s, a.from).some((o) => o.picks.join() === a.picks.join())
         : movesFrom(s, a.from).some((m) => m.to === a.to && m.promotion === a.promotion)
@@ -289,14 +255,12 @@ function replayUncached(actions: Action[], setup?: Setup) {
     endTurn(done.n)
     history.push(notation(s, a, done.n, done.guarded, done.captured, done.captureForNotation))
     for (const piece of done.captured) captured[piece.color].push(piece.type)
-    affected = 'sacrifices' in a ? [...a.sacrifices, a.target]
-      : a.picks ? [a.from, ...a.picks] : []
-    sacrificeEffect = 'sacrifices' in a
-    lastMove = 'sacrifices' in a || a.picks ? undefined : { from: a.from, to: a.to, captured: done.captureForNotation?.type ?? done.captured[0]?.type }
+    affected = isStoneWallAction(a) ? wallSquares(a.to) : a.picks ? [a.from, ...a.picks] : []
+    lastMove = a.picks ? undefined : { from: a.from, to: a.to, captured: done.captureForNotation?.type ?? done.captured[0]?.type }
     s = done.n
     seen.set(key(s), (seen.get(key(s)) ?? 0) + 1)
   }
-  return { s, history, captured, lastMove, affected, sacrificeEffect, repeats: seen.get(key(s))! }
+  return { s, history, captured, lastMove, affected, repeats: seen.get(key(s))! }
 }
 
 export function snapshot(actions: Action[], setup?: Setup): Snapshot {
@@ -320,16 +284,30 @@ export function legalAbilities(actions: Action[], from: Square, setup?: Setup) {
   return abilitiesFrom(replay(actions, setup).s, from)
 }
 
-export function legalSacrificePieces(actions: Action[], from: Square, setup?: Setup) {
-  if (snapshot(actions, setup).result) return []
-  const s = replay(actions, setup).s, p = pieceAt(s, from)
-  return canRitual(s, p) ? friendlySacrifices(s, p).map((q) => q.square) : []
+function validStoneWallCastle(s: State, a: StoneWallAction) {
+  const king = pieceAt(s, a.from)
+  if (!king || king.type !== 'k' || king.color !== s.turn) return false
+  const rank = king.color === 'w' ? '1' : '8'
+  if (king.square !== 'e' + rank || (a.to !== 'g' + rank && a.to !== 'c' + rank)) return false
+  const rookSquare = (a.to[0] === 'g' ? 'h' : 'a') + rank
+  const rook = pieceAt(s, rookSquare)
+  if (a.rook !== rookSquare || rook?.color !== king.color || rook.special !== 'sacreficer') return false
+  if (!movesFrom(s, king.square).some((move) => move.to === a.to)) return false
+  const sanctuary = wallSquares(a.to)
+  return !s.pieces.some((piece) => !piece.hidden && piece.color !== king.color && sanctuary.includes(piece.square))
 }
 
-export function legalSacrificeTargets(actions: Action[], from: Square, sacrifices: Square[], setup?: Setup) {
-  if (snapshot(actions, setup).result) return []
+export function legalStoneWallCastle(actions: Action[], rookFrom: Square, setup?: Setup): StoneWallAction | undefined {
+  if (snapshot(actions, setup).result) return
   const s = replay(actions, setup).s
-  const actionBase = { from, sacrifices }
-  return targetsForSacrifice(s, { ...actionBase, target: '' })
-    .filter((target) => safe(s, { ...actionBase, target }))
+  const rook = pieceAt(s, rookFrom)
+  if (!rook || rook.special !== 'sacreficer' || rook.color !== s.turn || has(s, rook, 'frozen')) return
+  const rank = rook.color === 'w' ? '1' : '8'
+  if (rook.square !== 'h' + rank && rook.square !== 'a' + rank) return
+  const kingSquare = 'e' + rank
+  const destination = (rook.square[0] === 'h' ? 'g' : 'c') + rank
+  const action: StoneWallAction = {
+    from: kingSquare, to: destination, rook: rook.square, stoneWall: true,
+  }
+  return validStoneWallCastle(s, action) && safe(s, action) ? action : undefined
 }

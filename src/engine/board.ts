@@ -21,6 +21,8 @@ export const moverAt = (s: State, sq: Square) => s.pieces.find((p) => p.square =
 export const has = (s: State, p: Piece, type: Effect['type']) => s.effects.some((e) => e.pieceId === p.id && e.type === type)
 export const frozenSquare = (s: State, sq: Square, p: Piece) =>
   s.effects.some((e) => e.type === 'iceTrail' && e.pieceId !== p.id && e.squares?.includes(sq))
+export const stoneWallBlocks = (s: State, sq: Square, by: Color) =>
+  s.effects.some((e) => e.type === 'stoneWall' && e.owner !== by && e.squares?.includes(sq))
 
 /** Squares a piece reaches. `attacks` selects controlled squares instead of moves. */
 export function reach(s: State, p: Piece, attacks = false): Square[] {
@@ -31,8 +33,9 @@ export function reach(s: State, p: Piece, attacks = false): Square[] {
       while (sq) {
         const hit = pieceAt(s, sq)
         const frozen = !attacks && p.type !== 'k' && frozenSquare(s, sq, p)
-        if (!frozen && (!hit || hit.color !== p.color)) out.push(sq)
-        if (hit || frozen || !slide) break
+        const walled = stoneWallBlocks(s, sq, p.color)
+        if (!frozen && !walled && (!hit || hit.color !== p.color)) out.push(sq)
+        if (hit || frozen || walled || !slide) break
         sq = offset(sq, dx, dy)
       }
     }
@@ -41,13 +44,15 @@ export function reach(s: State, p: Piece, attacks = false): Square[] {
     const d = p.color === 'w' ? 1 : -1
     for (const dx of [-1, 1]) {
       const sq = offset(p.square, dx, d)
-      if (sq && (attacks || !frozenSquare(s, sq, p) && (sq === s.ep || (pieceAt(s, sq) && pieceAt(s, sq)!.color !== p.color)))) out.push(sq)
+      if (sq && !stoneWallBlocks(s, sq, p.color)
+        && (attacks || !frozenSquare(s, sq, p) && (sq === s.ep || (pieceAt(s, sq) && pieceAt(s, sq)!.color !== p.color)))) out.push(sq)
     }
     const one = offset(p.square, 0, d)
-    if (!attacks && one && !pieceAt(s, one) && !frozenSquare(s, one, p)) {
+    if (!attacks && one && !pieceAt(s, one) && !frozenSquare(s, one, p) && !stoneWallBlocks(s, one, p.color)) {
       out.push(one)
       const two = offset(one, 0, d)
-      if (p.square[1] === (d === 1 ? '2' : '7') && two && !pieceAt(s, two) && !frozenSquare(s, two, p)) out.push(two)
+      if (p.square[1] === (d === 1 ? '2' : '7') && two && !pieceAt(s, two)
+        && !frozenSquare(s, two, p) && !stoneWallBlocks(s, two, p.color)) out.push(two)
     }
   } else if (p.type === 'n') step(KNIGHT)
   else if (p.type === 'k') step(AROUND)

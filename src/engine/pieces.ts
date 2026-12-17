@@ -9,7 +9,7 @@ export interface Definition {
   class: PieceType; movement: string; abilityType: 'passive' | 'triggered' | 'active'
   ability: string; abilityText: string; cooldown?: number; maxUses?: number; art: string; species?: string
   knightMoves?: boolean; intercepts?: boolean; reviveAfter?: number
-  active?: 'kingExchange' | 'telekinesis' | 'freeze' | 'sacrifice'
+  active?: 'kingExchange' | 'telekinesis' | 'freeze' | 'stoneWall'
 }
 const art = (n: string) => `/assets/pieces/special/mvp/${n}.png`
 
@@ -23,5 +23,5 @@ export const PIECES: Record<Kind, Definition> = {
   phoenix: { name: 'Phoenix', description: 'Rises once from its ashes.', rarity: 'Epic', class: 'b', movement: 'Bishop', abilityType: 'triggered', ability: 'Resurrection', abilityText: 'Returns to its starting square two of your turns after capture, if the square is free.', maxUses: 1, art: art('phoenix'), reviveAfter: 2 },
   wizard: { name: 'Wizard', description: 'Moves allies with its mind.', rarity: 'Epic', class: 'b', movement: 'Bishop', abilityType: 'active', ability: 'Telekinesis', abilityText: 'Move a friendly piece (not the King) one square to an empty square.', cooldown: 4, art: art('wizard'), active: 'telekinesis' },
   iceMage: { name: 'Ice Mage', description: 'Stops enemies cold.', rarity: 'Epic', class: 'b', movement: 'Bishop', abilityType: 'active', ability: 'Freeze', abilityText: 'Freeze an enemy (not the King) up to 3 clear diagonal squares away for its next turn.', cooldown: 5, art: art('ice_mage'), active: 'freeze' },
-  sacreficer: { name: 'Sacreficer', description: 'A dark rook that trades friendly pieces to erase an enemy.', rarity: 'Epic', class: 'r', movement: 'Rook', abilityType: 'active', ability: 'Sacrifice Ritual', abilityText: 'Within 4 squares of your King, sacrifice friendly pieces worth at least 1.5× an enemy target. Kings can never be sacrificed or targeted.', art: art('Sacrificateur'), active: 'sacrifice' },
+  sacreficer: { name: 'Sacreficer', description: 'A dark rook that raises a protective stone wall when the King castles with it.', rarity: 'Epic', class: 'r', movement: 'Rook', abilityType: 'active', ability: 'Stone Wall', abilityText: 'Once per game, when the King can legally castle with this rook, activate to castle and protect the King and nearby allies inside a 3×3 sanctuary for 3 full rounds. Enemies cannot enter or attack through it; allies may leave.', maxUses: 1, art: art('Sacrificateur'), active: 'stoneWall' },
 }

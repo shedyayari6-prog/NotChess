@@ -103,6 +103,11 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
         {status !== 'open' && <p role="alert">Connection lost. Reconnecting; your clock keeps running.</p>}
         {error && <p role="alert" className="text-red-400">{error}</p>}
         {!who(them).online && !result && <p role="status">Opponent disconnected. They have a short grace period to return.</p>}
+        {game.effects.filter((e) => e.type === 'stoneWall').map((e) => (
+          <p key={e.id} role="status" className="rounded border border-stone-300 bg-stone-900/70 p-2 text-stone-100">
+            Stone Wall protects the King and nearby allies for {e.turns} opponent turn{e.turns === 1 ? '' : 's'}.
+          </p>
+        ))}
         <p className="text-sm">{match.mode} · {match.tc}{match.classic ? ' · classic' : ''}<br />Specials: you {specials(me)}; opponent {specials(them)}</p>
         {!result && (
           <div className="grid grid-cols-2 gap-2">

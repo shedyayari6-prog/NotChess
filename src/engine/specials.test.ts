@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { legalAbilities, legalMoves, legalSacrificePieces, legalSacrificeTargets, snapshot } from './notchess'
+import { legalAbilities, legalMoves, legalStoneWallCastle, snapshot } from './notchess'
 import { PIECES } from './pieces'
 import type { Action, Kind, Setup } from './types'
 
@@ -124,44 +124,63 @@ describe('Ice Mage', () => {
   })
 })
 
-describe('Sacreficer', () => {
-  const g = set('4k3/5rnp/8/8/8/3B4/1PP5/K1R5 w', { c1: 'sacreficer' })
-  it('is available only within four king-steps and lists no King as a sacrifice', () => {
-    expect(legalSacrificePieces([], 'c1', g)).toEqual(expect.arrayContaining(['b2', 'c1', 'c2', 'd3']))
-    expect(legalSacrificePieces([], 'e5', set('4k3/8/8/8/8/8/8/K3R2R w', { h1: 'sacreficer' }))).toEqual([])
-    expect(legalSacrificePieces([], 'e1', set('4k3/8/8/8/8/8/8/K3R2R w', { e1: 'sacreficer' }))).toContain('e1')
-    expect(legalSacrificePieces([], 'a1', g)).not.toContain('a1')
+describe('Sacreficer Stone Wall', () => {
+  const g: Setup = { fen: '4k3/8/8/8/1n6/8/3Q4/R3K2R w KQ - 0 1', specials: { a1: 'sacreficer' } }
+
+  it('offers the ability only for a legal castle with this rook and a clear sanctuary', () => {
+    expect(legalStoneWallCastle([], 'a1', g)).toMatchObject({
+      from: 'e1', to: 'c1', rook: 'a1', stoneWall: true,
+    })
+    expect(legalStoneWallCastle([], 'h1', g)).toBeUndefined()
+    const occupiedByEnemy: Setup = { fen: '4k3/8/8/8/8/8/1r6/R3K2R w KQ - 0 1', specials: { a1: 'sacreficer' } }
+    expect(legalStoneWallCastle([], 'a1', occupiedByEnemy)).toBeUndefined()
   })
 
-  it('enforces the 1.5x value threshold, including the Sacreficer itself', () => {
-    expect(legalSacrificeTargets([], 'c1', ['b2', 'c2'], g)).toEqual(['h7'])
-    expect(legalSacrificeTargets([], 'c1', ['c1'], g)).toEqual(['g7', 'h7'])
-    expect(legalSacrificeTargets([], 'c1', ['c1', 'd3'], g)).toEqual(['f7', 'g7', 'h7'])
+  it('castles on activation, protects its sanctuary, lets allies leave, and expires after 3 full rounds', () => {
+    const activate = legalStoneWallCastle([], 'a1', g)!
+    const raised = snapshot([activate], g)
+    expect(raised.pieces.find((p) => p.type === 'k' && p.color === 'w')?.square).toBe('c1')
+    expect(raised.pieces.find((p) => p.special === 'sacreficer')?.square).toBe('d1')
+    expect(raised.effects).toEqual([expect.objectContaining({
+      type: 'stoneWall', owner: 'w', turns: 3, expires: 'turnEnd',
+      squares: expect.arrayContaining(['b1', 'c1', 'd1', 'b2', 'c2', 'd2']),
+    })])
+    expect(legalStoneWallCastle([activate], 'd1', g)).toBeUndefined()
+    expect(snapshot([{ from: 'e1', to: 'c1' }], g).effects).toEqual([])
+
+    expect(legalMoves([activate], 'b4', g).map((move) => move.to)).not.toContain('c2')
+    expect(legalMoves([activate], 'b4', g).map((move) => move.to)).toContain('a2')
+    const firstRound = snapshot([activate, { from: 'b4', to: 'a2' }], g)
+    expect(firstRound.effects[0].turns).toBe(2)
+    expect(firstRound.inCheck).toBe(false)
+    expect(legalMoves([activate, { from: 'b4', to: 'a2' }], 'd2', g).map((move) => move.to)).toContain('c3')
+
+    const history: Action[] = [
+      activate,
+      { from: 'b4', to: 'a2' },
+      { from: 'd2', to: 'c3' },
+      { from: 'a2', to: 'b4' },
+      { from: 'c3', to: 'd2' },
+      { from: 'b4', to: 'a2' },
+    ]
+    for (let length = 1; length <= history.length; length++) {
+      try {
+        snapshot(history.slice(0, length), g)
+      } catch {
+        throw new Error(`Wall sequence failed at action ${length}: ${JSON.stringify(history[length - 1])}`)
+      }
+    }
+    const expired = snapshot(history, g)
+    expect(expired.effects.some((effect) => effect.type === 'stoneWall')).toBe(false)
+    expect(expired.inCheck).toBe(true)
   })
 
-  it('never sacrifices or targets a King, and rejects enemy or duplicate sacrifices', () => {
-    expect(legalSacrificeTargets([], 'c1', ['c1', 'd3', 'b2', 'c2'], g)).not.toContain('e8')
-    for (const action of [
-      { from: 'c1', sacrifices: ['a1'], target: 'h7' },
-      { from: 'c1', sacrifices: ['g7'], target: 'h7' },
-      { from: 'c1', sacrifices: ['c1', 'c1'], target: 'h7' },
-      { from: 'c1', sacrifices: ['c1', 'd3', 'b2', 'c2'], target: 'e8' },
-      { from: 'c1', sacrifices: ['b2'], target: 'c2' },
-    ]) expect(() => snapshot([action], g)).toThrow('Illegal action')
-  })
-
-  it('removes all sacrifices and the target, records the capture, and ends the turn', () => {
-    const state = snapshot([{ from: 'c1', sacrifices: ['b2', 'c2'], target: 'h7' }], g)
-    expect(state.pieces.map((p) => p.square).sort()).toEqual(['a1', 'c1', 'd3', 'e8', 'f7', 'g7'])
-    expect(state.captured.b).toEqual(['p'])
-    expect(state.turn).toBe('b')
-    expect(state.sacrificeEffect).toBe(true)
-    expect(state.affected).toEqual(['b2', 'c2', 'h7'])
-  })
-
-  it('cannot leave its King in check by sacrificing a blocker', () => {
-    const pinned = set('r3k3/7p/8/8/8/8/P7/KR6 w', { b1: 'sacreficer' })
-    expect(legalSacrificeTargets([], 'b1', ['a2', 'b1'], pinned)).toEqual([])
+  it('blocks sliding attacks through the sanctuary', () => {
+    const rookSetup: Setup = { fen: 'r3k3/8/8/8/8/8/3Q4/R3K2R w KQ - 0 1', specials: { a1: 'sacreficer' } }
+    const activate = legalStoneWallCastle([], 'a1', rookSetup)!
+    const actions: Action[] = [activate, { from: 'a8', to: 'c8' }]
+    expect(snapshot(actions, rookSetup).inCheck).toBe(false)
+    expect(legalMoves(actions, 'c8', rookSetup).map((move) => move.to)).not.toContain('c1')
   })
 })
 

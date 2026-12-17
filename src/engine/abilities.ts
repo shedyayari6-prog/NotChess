@@ -1,5 +1,5 @@
 // Active ability targeting and execution. Each option is the list of squares the player picks.
-import { AROUND, DIAG, frozenSquare, has, inCheck, offset, pieceAt, type State } from './board'
+import { AROUND, DIAG, frozenSquare, has, inCheck, offset, pieceAt, stoneWallBlocks, type State } from './board'
 import { PIECES } from './pieces'
 import type { Piece, Square } from './types'
 
@@ -12,12 +12,14 @@ export function abilityTargets(s: State, p: Piece): Square[][] {
   if (kind === 'kingExchange') {
     const king = s.pieces.find((q) => q.type === 'k' && q.color === p.color)
     // A pawn may not be swapped onto its promotion rank.
-    if (king && inCheck(s, p.color) && king.square[1] !== (p.color === 'w' ? '8' : '1') && !frozenSquare(s, king.square, p))
+    if (king && inCheck(s, p.color) && king.square[1] !== (p.color === 'w' ? '8' : '1')
+      && !frozenSquare(s, king.square, p) && !stoneWallBlocks(s, king.square, p.color))
       out.push([king.square])
   } else if (kind === 'freeze') {
     for (const [dx, dy] of DIAG) {
       for (let i = 1; i <= 3; i++) {
         const sq = offset(p.square, dx * i, dy * i)
+        if (sq && stoneWallBlocks(s, sq, p.color)) break
         const hit = sq && pieceAt(s, sq)
         if (hit) {
           if (hit.color !== p.color && hit.type !== 'k') out.push([sq])
@@ -30,7 +32,8 @@ export function abilityTargets(s: State, p: Piece): Square[][] {
       if (t.color !== p.color || t.type === 'k' || has(s, t, 'frozen')) continue
       for (const [dx, dy] of AROUND) {
         const to = offset(t.square, dx, dy)
-        if (to && !pieceAt(s, to) && !frozenSquare(s, to, t) && !(t.type === 'p' && lastRank(to))) out.push([t.square, to])
+        if (to && !pieceAt(s, to) && !frozenSquare(s, to, t) && !stoneWallBlocks(s, to, p.color)
+          && !(t.type === 'p' && lastRank(to))) out.push([t.square, to])
       }
     }
   }

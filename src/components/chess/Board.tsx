@@ -9,7 +9,6 @@ import { visualForPiece } from '../../skins/types'
 interface Props {
   game: Snapshot & {
     selected?: Square; targets: { to: Square }[]; aim: Square[]; picks?: Square[]; result?: unknown
-    ritual?: boolean; ritualChoices?: Square[]; ritualSacrifices?: Square[]; ritualTargets?: Square[]
   }
   flipped: boolean
   visuals?: Partial<Record<Color, EquippedVisuals>>
@@ -39,7 +38,7 @@ export function Board({ game, flipped, visuals, onSelect, onDrop }: Props) {
   })
   const dragPiece = drag && at.get(drag.from)
   const pointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || game.result || game.picks || game.ritual) return
+    if (e.button !== 0 || game.result || game.picks) return
     if (!(e.target instanceof Element)) return
     const square = e.target.closest<HTMLButtonElement>('[data-square]')?.dataset.square as Square | undefined
     const piece = square && at.get(square)
@@ -92,10 +91,8 @@ export function Board({ game, flipped, visuals, onSelect, onDrop }: Props) {
         const check = game.inCheck && piece?.type === 'k' && piece.color === game.turn
         const target = showLegal && game.targets.some((t) => t.to === sq)
         const aimed = game.aim.includes(sq)
-        const sacrificeChoice = game.ritual && game.ritualChoices?.includes(sq)
-        const selectedSacrifice = game.ritual && game.ritualSacrifices?.includes(sq)
-        const sacrificeTarget = game.ritual && game.ritualTargets?.includes(sq)
         const iceTrail = game.effects.find((e) => e.type === 'iceTrail' && e.squares?.includes(sq))
+        const stoneWall = game.effects.find((e) => e.type === 'stoneWall' && e.squares?.includes(sq))
         const from = game.selected
         const leap = target && from && at.get(from)?.special === 'dragon'
           && Math.abs((sq.charCodeAt(0) - from.charCodeAt(0)) * (Number(sq[1]) - Number(from[1]))) === 2
@@ -104,10 +101,10 @@ export function Board({ game, flipped, visuals, onSelect, onDrop }: Props) {
         const took = game.lastMove?.to === sq && game.lastMove.captured
         return (
           <button key={sq} type="button" onClick={() => onSelect(sq)} data-square={sq}
-            aria-label={`${sq}${piece ? ` ${colorNames[piece.color]} ${pieceNames[piece.type]}` : ''}${piece?.special ? ` (${PIECES[piece.special].name})` : ''}${target ? ', legal move' : ''}${aimed ? ', ability target' : ''}${sacrificeChoice ? ', eligible sacrifice' : ''}${sacrificeTarget ? ', valid ritual target' : ''}`}
-            className={`relative cursor-pointer focus-visible:z-20 focus-visible:outline-3 focus-visible:outline-gold ${mark} ${took ? 'inset-ring-4 inset-ring-red-500' : ''} ${aimed ? 'inset-ring-4 inset-ring-cyan-400' : ''} ${sacrificeChoice ? 'inset-ring-2 inset-ring-purple-400' : ''} ${selectedSacrifice ? 'inset-ring-4 inset-ring-purple-300 shadow-[inset_0_0_18px_#a855f7]' : ''} ${sacrificeTarget ? 'inset-ring-4 inset-ring-fuchsia-300 shadow-[inset_0_0_18px_#c026d3]' : ''} ${game.affected.includes(sq) ? 'animate-[pulse_0.6s_3] motion-reduce:animate-none' : ''}`}>
+            aria-label={`${sq}${piece ? ` ${colorNames[piece.color]} ${pieceNames[piece.type]}` : ''}${piece?.special ? ` (${PIECES[piece.special].name})` : ''}${target ? ', legal move' : ''}${aimed ? ', ability target' : ''}${stoneWall ? ', protected by stone wall' : ''}`}
+            className={`relative cursor-pointer focus-visible:z-20 focus-visible:outline-3 focus-visible:outline-gold ${mark} ${took ? 'inset-ring-4 inset-ring-red-500' : ''} ${aimed ? 'inset-ring-4 inset-ring-cyan-400' : ''} ${game.affected.includes(sq) ? 'animate-[pulse_0.6s_3] motion-reduce:animate-none' : ''}`}>
             {took && <span className="burst" />}
-            {game.sacrificeEffect && game.affected.includes(sq) && <span className="sacrifice-burst" />}
+            {stoneWall && <span className="stone-wall-square pointer-events-none absolute inset-0" />}
             {iceTrail && <span className="pointer-events-none absolute inset-0 grid place-items-center border-2 border-cyan-100/80 bg-cyan-300/25 text-lg text-cyan-50 shadow-[inset_0_0_14px_#67e8f9,0_0_10px_#22d3ee]">
               <span className="animate-pulse">❄</span>
               <i className="absolute top-1 left-1 size-1 rounded-full bg-white shadow-[0_0_5px_#fff] animate-pulse motion-reduce:animate-none" />
@@ -128,7 +125,7 @@ export function Board({ game, flipped, visuals, onSelect, onDrop }: Props) {
         {[...game.pieces].sort((a, b) => a.id.localeCompare(b.id)).map((p) => {
           const [x, y] = xy(p.square)
           return (
-            <div key={p.id} className={`absolute top-0 left-0 h-1/8 w-1/8 p-[0.5%] transition-transform duration-200 motion-reduce:transition-none ${p.hidden ? 'z-10' : ''} ${game.ritual && p.square === game.selected ? 'sacrifice-aura' : ''} ${drag?.from === p.square ? 'opacity-0' : ''}`}
+            <div key={p.id} className={`absolute top-0 left-0 h-1/8 w-1/8 p-[0.5%] transition-transform duration-200 motion-reduce:transition-none ${p.hidden ? 'z-10' : ''} ${drag?.from === p.square ? 'opacity-0' : ''}`}
               style={{ transform: `translate(${x * 100}%, ${y * 100}%)` }}>
               <PieceIcon type={p.type} color={p.color} special={p.special} shadowed={p.hidden}
                 visual={visualForPiece(visuals?.[p.color], p.type, p.special)} />

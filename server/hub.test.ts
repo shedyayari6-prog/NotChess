@@ -294,26 +294,31 @@ describe('matches', () => {
     expect(s.match.actions[0].picks).toEqual(['a2', 'a3'])
   })
 
-  it('validates Sacrifice Ritual actions on the server and synchronizes them', async () => {
+  it('validates Stone Wall castling on the server and synchronizes the effect', async () => {
     const { a, b } = await pair({ classic: false, ids: [armyIds.A, armyIds.B] })
-    for (const action of [
-      { from: 'a1', sacrifices: ['a2'], target: 'a7' },
-      { from: 'a1', sacrifices: ['a1'], target: 'e8' },
-      { from: 'a1', sacrifices: ['e1'], target: 'a7' },
-      { from: 'a1', sacrifices: ['a1', 'a1'], target: 'a7' },
-    ]) {
-      a.send({ t: 'move', ply: 0, action })
-      await a.error(action.sacrifices.length === 2 ? 'bad_action' : 'illegal')
+    a.send({ t: 'move', ply: 0, action: { from: 'a1', sacrifices: ['a2'], target: 'a7' } })
+    await a.error('bad_action')
+    for (const [ply, from, to] of [
+      [0, 'b1', 'a3'], [1, 'b8', 'a6'], [2, 'd2', 'd3'], [3, 'h7', 'h6'],
+      [4, 'c1', 'd2'], [5, 'h6', 'h5'], [6, 'd1', 'e3'], [7, 'g7', 'g6'],
+    ] as const) {
+      const current = ply % 2 === 0 ? a : b
+      const rival = ply % 2 === 0 ? b : a
+      current.send({ t: 'move', ply, action: { from, to } })
+      await current.next('state', (m) => m.match.actions.length === ply + 1)
+      await rival.next('state', (m) => m.match.actions.length === ply + 1)
     }
-    const ritual = { from: 'a1', sacrifices: ['a1'], target: 'a7' }
-    a.send({ t: 'move', ply: 0, action: ritual })
+    const stoneWall = { from: 'e1', to: 'c1', rook: 'a1', stoneWall: true as const }
+    a.send({ t: 'move', ply: 8, action: stoneWall })
     const [white, black] = await Promise.all([
-      a.next('state', (m) => m.match.actions.length === 1),
-      b.next('state', (m) => m.match.actions.length === 1),
+      a.next('state', (m) => m.match.actions.length === 9),
+      b.next('state', (m) => m.match.actions.length === 9),
     ])
-    expect(white.match.actions).toEqual([ritual])
-    expect(black.match.actions).toEqual([ritual])
-    expect(snapshot(white.match.actions, white.match.setup).pieces.some((p) => p.square === 'a7')).toBe(false)
+    expect(white.match.actions[8]).toEqual(stoneWall)
+    expect(black.match.actions[8]).toEqual(stoneWall)
+    expect(snapshot(white.match.actions, white.match.setup).effects).toEqual([
+      expect.objectContaining({ type: 'stoneWall', owner: 'w', turns: 3 }),
+    ])
   })
 
   it('keeps authoritative clocks with increment, flagging and no client input', async () => {

@@ -3,8 +3,8 @@
 ## 1. Supabase
 - [ ] Create the project. `npx supabase init`, `link`, then `npx supabase db push` (4 migrations: accounts, armies, matches, hardening).
 - [ ] Auth: enable email confirmation; set Site URL; allow redirects `<site>/profile` and `<site>/reset-password`.
-- [ ] Auth: custom SMTP via Resend (smtp.resend.com, 465, user `resend`, password = API key); paste `supabase/templates/*`.
-- [ ] Verify domain and sender in Resend. `npx supabase secrets set RESEND_API_KEY=... EMAIL_FROM=...`; `npx supabase functions deploy send-welcome`.
+- [ ] Auth confirmation, recovery, and other Supabase Auth emails use Supabase's configured SMTP provider. In **Authentication → SMTP Settings**, enable custom SMTP and enter Resend host `smtp.resend.com`, port `465`, username `resend`, password = Resend API key, plus a verified sender email and sender name. Paste the templates in `supabase/templates/*`.
+- [ ] Verify the sender domain in Resend. Separately set `RESEND_API_KEY` and `EMAIL_FROM` as Supabase Edge Function secrets and deploy `send-welcome`; these are used only for NotChess's post-verification welcome email, not Supabase Auth emails.
 - [ ] Use DATABASE_URL and service-role keys only on the multiplayer server and Edge Functions.
 
 ## 2. Multiplayer server (persistent host, one instance)

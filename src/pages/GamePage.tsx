@@ -11,7 +11,6 @@ import { Board } from '../components/chess/Board'
 import { MoveHistory } from '../components/chess/MoveHistory'
 import { colorNames, PieceIcon, pieceNames } from '../components/chess/PieceIcon'
 import { CATALOG, CLASS_NAMES } from '../data/catalog'
-import { PIECES } from '../engine/pieces'
 import type { Color, Promotion } from '../engine/types'
 import { useGameSounds } from '../hooks/useGameSounds'
 import { useChessGame } from '../hooks/useChessGame'
@@ -97,13 +96,6 @@ export function GamePage() {
     resign: `${colorNames[turn]} resigns?`,
     draw: `${colorNames[turn]} offers a draw`,
   }
-  const pieceLabel = (square: string) => {
-    const piece = game.pieces.find((p) => p.square === square)
-    if (!piece) return square
-    const name = piece.special ? PIECES[piece.special].name : pieceNames[piece.type]
-    return `${colorNames[piece.color]} ${name} (${square})`
-  }
-
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="mx-auto flex w-full max-w-[min(100%,calc(100dvh-14rem))] min-w-0 flex-col gap-2">
@@ -139,6 +131,11 @@ export function GamePage() {
             Ice Horse trail expires at its next turn. {e.turns}
           </p>
         ))}
+        {game.effects.filter((e) => e.type === 'stoneWall').map((e) => (
+          <p key={e.id} role="status" className="rounded border border-stone-300 bg-stone-900/70 p-2 text-stone-100">
+            Stone Wall protects the King and nearby allies for {e.turns} opponent turn{e.turns === 1 ? '' : 's'}.
+          </p>
+        ))}
         <AbilityPanel game={game} />
         <fieldset disabled={game.history.length > 0} className="text-sm disabled:opacity-50">
           <legend>Armies (choose before the first move)</legend>
@@ -169,18 +166,6 @@ export function GamePage() {
               <PieceIcon type={p} color={turn} />
             </button>
           ))}
-        </Dialog>
-      )}
-      {game.sacrificePending && (
-        <Dialog title="Confirm Sacrifice Ritual" onCancel={game.cancelSacrifice}>
-          <div className="w-full text-left">
-            <p className="font-bold text-purple-200">These friendly pieces will disappear:</p>
-            <ul className="my-2 list-inside list-disc">
-              {game.sacrificePending.sacrifices.map((square) => <li key={square}>{pieceLabel(square)}</li>)}
-            </ul>
-            <p className="mb-3 text-fuchsia-200">Enemy target: {pieceLabel(game.sacrificePending.target)}</p>
-            <Button onClick={game.confirmSacrifice}>Confirm Ritual</Button>
-          </div>
         </Dialog>
       )}
       {armyEditor && (
