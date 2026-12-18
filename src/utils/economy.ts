@@ -8,7 +8,9 @@ export const RARITY_COLOR: Record<string, string> = {
   epic: 'border-purple text-purple-300', legendary: 'border-gold text-gold', mythical: 'border-red-400 text-red-300',
 }
 export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-export const price = (amount: number | null, currency: 'gold' | 'gems' | null) => (amount == null ? 'Free' : `${amount.toLocaleString('en')} ${currency === 'gems' ? 'Gems' : 'Gold'}`)
+/** `labels` are the translated words for Free, Gems and Gold; `format` is a locale-aware number formatter. */
+export const price = (amount: number | null, currency: 'gold' | 'gems' | null, labels = { free: 'Free', gems: 'Gems', gold: 'Gold' }, format: (n: number) => string = (n) => n.toLocaleString('en')) =>
+  (amount == null ? labels.free : `${format(amount)} ${currency === 'gems' ? labels.gems : labels.gold}`)
 
 const HEX = /^#[0-9a-f]{6}$/i
 /** Palettes come from the database; only plain hex colours are ever applied. */
@@ -26,8 +28,8 @@ export function safeImageUrl(value: unknown): string | undefined {
   return /^https:\/\//i.test(value) ? value : undefined
 }
 /** Time until the next UTC midnight / UTC Monday, for mission reset labels. */
-export function resetsIn(kind: 'daily' | 'weekly', now = new Date()) {
+export function resetsIn(kind: 'daily' | 'weekly', now = new Date(), unit = { d: 'd', h: 'h' }) {
   const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + (kind === 'daily' ? 1 : (8 - (now.getUTCDay() || 7)))))
   const h = Math.floor((next.getTime() - now.getTime()) / 3_600_000)
-  return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : `${h}h`
+  return h >= 24 ? `${Math.floor(h / 24)}${unit.d} ${h % 24}${unit.h}` : `${h}${unit.h}`
 }

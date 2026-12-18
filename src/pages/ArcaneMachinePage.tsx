@@ -4,6 +4,7 @@ import { Dialog } from '../components/Dialog'
 import { CurrencyIcon } from '../components/economy/CurrencyIcon'
 import { useAuth } from '../hooks/useAuth'
 import { useEconomy } from '../hooks/useEconomy'
+import { useI18n, type I18n } from '../i18n'
 import { loadCollection } from '../services/account'
 import {
   claimArcaneReward, loadArcaneCollectibles, loadArcaneDailyUses, loadArcaneHistory, loadArcaneMachine,
@@ -25,9 +26,9 @@ const revealSound = (rarity: string): Sound => {
           : key === 'mythical' ? 'packRevealMythical' : 'packRevealCommon'
 }
 
-function price(option: ArcaneOption) {
-  if (!option.price) return 'Free'
-  return <>{option.price.toLocaleString('en')} <CurrencyIcon currency={option.price_currency!} /></>
+function price(option: ArcaneOption, { t, n }: I18n) {
+  if (!option.price) return t('shop.free')
+  return <>{n(option.price)} <CurrencyIcon currency={option.price_currency!} /></>
 }
 
 function PrizeArt({ reward }: { reward: ArcaneReward }) {
@@ -40,16 +41,18 @@ function PrizeArt({ reward }: { reward: ArcaneReward }) {
   return <div className="arcane-prize-symbol" aria-hidden="true">{symbol}</div>
 }
 
-function rewardText(reward: ArcaneReward) {
-  if (reward.duplicate) return `Duplicate converted to ${reward.compensation ?? 0} fragments`
-  if (reward.kind === 'piece') return 'Added to your piece collection'
-  if (reward.kind === 'cosmetic') return 'Added to your piece cosmetics'
-  if (reward.kind === 'collectible') return 'Added to your Arcane collection'
-  return `${reward.amount ?? 0} ${cap(reward.kind)} added to your balance`
+function rewardText(reward: ArcaneReward, { t, n, tx }: I18n) {
+  if (reward.duplicate) return t('arcane.dupConverted', { n: reward.compensation ?? 0 })
+  if (reward.kind === 'piece') return t('arcane.addedPiece')
+  if (reward.kind === 'cosmetic') return t('arcane.addedCosmetic')
+  if (reward.kind === 'collectible') return t('arcane.addedCollectible')
+  return t('arcane.addedBalance', { amount: n(reward.amount ?? 0), kind: tx(cap(reward.kind)) })
 }
 
 export function ArcaneMachinePage() {
   const userId = useAuth().session!.user.id
+  const i18n = useI18n()
+  const { t, tx, n, rarity: rarityName, dateTime } = i18n
   const { wallet, setWallet, refresh } = useEconomy()
   const [options, setOptions] = useState<ArcaneOption[]>()
   const [prizes, setPrizes] = useState<ArcanePrize[]>([])
@@ -177,19 +180,19 @@ export function ArcaneMachinePage() {
   return (
     <div className="arcane-page">
       <header className="arcane-heading">
-        <p className="arcane-eyebrow">NotChess · Arcane Rewards</p>
-        <h1 className="font-display text-4xl text-gold sm:text-5xl">The Arcane Machine</h1>
-        <p>Offer fragments or gems to the machine. The server seals each reward before the wheel begins to turn.</p>
+        <p className="arcane-eyebrow">{t('arcane.eyebrow')}</p>
+        <h1 className="font-display text-4xl text-gold sm:text-5xl">{t('arcane.title')}</h1>
+        <p>{t('arcane.intro')}</p>
       </header>
 
-      <section className="arcane-balances" aria-label="Your balances">
-        <span><CurrencyIcon currency="gems" /> <strong>{wallet?.gems.toLocaleString('en') ?? '…'}</strong> Gems</span>
-        <span><CurrencyIcon currency="fragments" /> <strong>{wallet?.fragments.toLocaleString('en') ?? '…'}</strong> Fragments</span>
+      <section className="arcane-balances" aria-label={t('arcane.balances')}>
+        <span><CurrencyIcon currency="gems" /> <strong>{wallet ? n(wallet.gems) : '…'}</strong> {t('currency.gems')}</span>
+        <span><CurrencyIcon currency="fragments" /> <strong>{wallet ? n(wallet.fragments) : '…'}</strong> {t('currency.fragments')}</span>
       </section>
 
-      {error && <p role="alert" className="arcane-error">{error}</p>}
+      {error && <p role="alert" className="arcane-error">{tx(error)}</p>}
 
-      <section className={`arcane-machine ${phase === 'spinning' ? 'arcane-machine--spinning' : ''}`} aria-label="Spinning reward machine">
+      <section className={`arcane-machine ${phase === 'spinning' ? 'arcane-machine--spinning' : ''}`} aria-label={t('arcane.machine')}>
         <div className="arcane-machine__halo arcane-machine__halo--one" aria-hidden="true" />
         <div className="arcane-machine__halo arcane-machine__halo--two" aria-hidden="true" />
         <div className={`arcane-wheel ${phase === 'spinning' ? 'arcane-wheel--spinning' : ''}`} aria-hidden="true">
@@ -203,27 +206,27 @@ export function ArcaneMachinePage() {
           <span className="arcane-machine__bolt arcane-machine__bolt--left" />
           <span className="arcane-machine__bolt arcane-machine__bolt--right" />
           <span className="arcane-machine__sigil">✦</span>
-          <p>{phase === 'spinning' ? 'The fates are turning…' : 'Choose your offering'}</p>
+          <p>{phase === 'spinning' ? t('arcane.turning') : t('arcane.choose')}</p>
         </div>
       </section>
 
-      <section className="arcane-options" aria-label="Spin options">
-        {!options && <p role="status">Attuning the machine…</p>}
+      <section className="arcane-options" aria-label={t('arcane.options')}>
+        {!options && <p role="status">{t('arcane.attuning')}</p>}
         {options?.map((option) => {
           const currencyBalance = option.price_currency ? wallet?.[option.price_currency] : undefined
           const limitReached = option.daily_limit != null && useCount(option.id) >= option.daily_limit
           return (
             <article key={option.id} className={`arcane-option arcane-option--${option.id}`}>
               <div>
-                <h2>{option.name}</h2>
-                <p>{option.description}</p>
-                <strong className="arcane-option__price">{price(option)}</strong>
-                {option.daily_limit != null && <small>{limitReached ? 'Daily spin used' : `${option.daily_limit - useCount(option.id)} free spin available · resets at UTC midnight`}</small>}
-                {option.price_currency && currencyBalance != null && currencyBalance < option.price && <small className="text-red-300">Not enough {cap(option.price_currency)}.</small>}
+                <h2>{tx(option.name)}</h2>
+                <p>{tx(option.description)}</p>
+                <strong className="arcane-option__price">{price(option, i18n)}</strong>
+                {option.daily_limit != null && <small>{limitReached ? t('arcane.dailyUsed') : t('arcane.freeLeft', { count: option.daily_limit - useCount(option.id) })}</small>}
+                {option.price_currency && currencyBalance != null && currencyBalance < option.price && <small className="text-red-300">{t('shop.notEnough', { currency: t(`currency.${option.price_currency}`) })}</small>}
               </div>
               <Button variant="gold" className="arcane-spin-button" disabled={spinDisabled(option)} aria-busy={busy === option.id}
                 onClick={() => spin(option)}>
-                {busy === option.id ? 'Opening…' : phase === 'spinning' ? 'Spinning…' : 'SPIN'}
+                {busy === option.id ? t('arcane.opening') : phase === 'spinning' ? t('arcane.spinning') : t('arcane.spin')}
               </Button>
             </article>
           )
@@ -232,67 +235,67 @@ export function ArcaneMachinePage() {
 
       <section className="arcane-odds panel p-4">
         <div>
-          <p className="arcane-eyebrow">The machine’s current odds</p>
-          <h2 className="font-display text-2xl text-gold">Every spin uses the same published pool</h2>
+          <p className="arcane-eyebrow">{t('arcane.oddsEyebrow')}</p>
+          <h2 className="font-display text-2xl text-gold">{t('arcane.oddsTitle')}</h2>
         </div>
         <ul className="arcane-odds__list">
           {odds.map(({ rarity, pct }) => (
             <li key={rarity} className={RARITY_COLOR[rarity]?.split(' ')[1]}>
-              <span>{cap(rarity)}</span><strong>{pct.toFixed(2)}%</strong>
+              <span>{rarityName(rarity)}</span><strong dir="ltr">{pct.toFixed(2)}%</strong>
             </li>
           ))}
-          {!odds.length && <li>Odds are loading…</li>}
+          {!odds.length && <li>{t('arcane.oddsLoading')}</li>}
         </ul>
-        <p className="text-xs opacity-70">The server chooses the reward securely before any animation plays. Duplicate pieces, cosmetics and collectibles convert to rarity-based fragments.</p>
+        <p className="text-xs opacity-70">{t('arcane.oddsNote')}</p>
       </section>
 
       <section className="arcane-collection panel p-4">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <div><p className="arcane-eyebrow">Your rewards</p><h2 className="font-display text-2xl text-gold">Arcane Collection</h2></div>
-          <span className="text-sm">{ownedCount} collected</span>
+          <div><p className="arcane-eyebrow">{t('arcane.yourRewards')}</p><h2 className="font-display text-2xl text-gold">{t('arcane.collection')}</h2></div>
+          <span className="text-sm">{t('arcane.collected', { n: ownedCount })}</span>
         </div>
         <ul className="arcane-collection__list">
           {arcaneItems.owned.map((id) => {
             const item = arcaneItems.catalog.find((prize) => prize.id === id)
-            return item && <li key={id}><span className="arcane-collection__icon">✦</span><strong>{item.name}</strong><span>{cap(item.kind.replace('_', ' '))} · {cap(item.rarity)}</span></li>
+            return item && <li key={id}><span className="arcane-collection__icon">✦</span><strong>{tx(item.name)}</strong><span>{tx(cap(item.kind.replace('_', ' ')))} · {rarityName(item.rarity)}</span></li>
           })}
           {ownedPieces.slice(0, 5).map((id) => {
             const piece = CATALOG.find((item) => item.id === id)
-            return piece && <li key={id}><span className="arcane-collection__icon">♟</span><strong>{piece.name}</strong><span>Special piece · {cap(piece.rarity)}</span></li>
+            return piece && <li key={id}><span className="arcane-collection__icon">♟</span><strong>{tx(piece.name)}</strong><span>{t('arcane.specialPiece')} · {rarityName(piece.rarity)}</span></li>
           })}
-          {ownedCosmetics.slice(0, 5).map((id) => <li key={id}><span className="arcane-collection__icon">◈</span><strong>{id.replaceAll('_', ' ')}</strong><span>Piece cosmetic</span></li>)}
-          {!ownedCount && <li className="opacity-70">Your first machine reward will appear here.</li>}
+          {ownedCosmetics.slice(0, 5).map((id) => <li key={id}><span className="arcane-collection__icon">◈</span><strong>{tx(id.split('_').map(cap).join(' '))}</strong><span>{t('arcane.pieceCosmetic')}</span></li>)}
+          {!ownedCount && <li className="opacity-70">{t('arcane.firstReward')}</li>}
         </ul>
       </section>
 
       <section className="arcane-history panel p-4">
-        <h2 className="font-display text-2xl text-gold">Recent spins</h2>
+        <h2 className="font-display text-2xl text-gold">{t('arcane.recent')}</h2>
         <ul>
           {history.map((spin) => (
             <li key={spin.id}>
               <span className={`arcane-history__rarity arcane-history__rarity--${spin.reward.rarity.toLowerCase()}`} aria-hidden="true">✦</span>
-              <span><strong>{spin.reward.name}</strong><small>{options?.find((option) => option.id === spin.option_id)?.name ?? spin.option_id} · {new Date(spin.created_at).toLocaleString()}</small></span>
+              <span><strong>{tx(spin.reward.name)}</strong><small>{tx(options?.find((option) => option.id === spin.option_id)?.name ?? spin.option_id)} · {dateTime(spin.created_at)}</small></span>
               {spin.claimed_at
-                ? <span className="text-green-300">Claimed</span>
-                : <Button disabled={Boolean(current)} onClick={() => reopenSpin(spin)}>Reveal &amp; claim</Button>}
+                ? <span className="text-green-300">{t('common.claimed')}</span>
+                : <Button disabled={Boolean(current)} onClick={() => reopenSpin(spin)}>{t('arcane.revealClaim')}</Button>}
             </li>
           ))}
-          {!history.length && <li className="opacity-70">Your spin history will appear here.</li>}
+          {!history.length && <li className="opacity-70">{t('arcane.noHistory')}</li>}
         </ul>
       </section>
 
       {current && phase === 'reveal' && (
-        <Dialog title={current.claimed ? 'Reward claimed' : 'The machine has chosen'} onCancel={closeReveal} cancelLabel={current.claimed ? 'Done' : 'Close'}>
+        <Dialog title={current.claimed ? t('arcane.rewardClaimed') : t('arcane.chosen')} onCancel={closeReveal} cancelLabel={current.claimed ? t('common.done') : t('common.close')}>
           <div className={`arcane-reward-reveal arcane-reward-reveal--${current.reward.rarity.toLowerCase()}`}>
             <span className="arcane-reward-reveal__spark arcane-reward-reveal__spark--one">✧</span>
             <span className="arcane-reward-reveal__spark arcane-reward-reveal__spark--two">✦</span>
             <PrizeArt reward={current.reward} />
-            <p className="arcane-eyebrow">{cap(current.reward.rarity)} reward</p>
-            <h2>{current.reward.name}</h2>
-            <p>{current.reward.description}</p>
-            {current.claimed && <p role="status" className="text-green-300">{rewardText(current.reward)}</p>}
+            <p className="arcane-eyebrow">{t('arcane.rarityReward', { rarity: rarityName(current.reward.rarity) })}</p>
+            <h2>{tx(current.reward.name)}</h2>
+            <p>{tx(current.reward.description)}</p>
+            {current.claimed && <p role="status" className="text-green-300">{rewardText(current.reward, i18n)}</p>}
             {!current.claimed && <Button variant="gold" className="arcane-claim-button" disabled={Boolean(busy)} onClick={claim}>
-              {busy === 'claim' ? 'Adding to inventory…' : 'CLAIM REWARD'}
+              {busy === 'claim' ? t('arcane.adding') : t('arcane.claim')}
             </Button>}
           </div>
         </Dialog>

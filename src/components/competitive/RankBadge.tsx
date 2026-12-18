@@ -1,4 +1,5 @@
-import { rankName, rankProgress, type RankInfo } from '../../services/competitive'
+import { useI18n } from '../../i18n'
+import { rankProgress, type RankInfo } from '../../services/competitive'
 
 const TIER_COLOR: Record<string, string> = {
   Bronze: 'border-orange-700 text-orange-300', Silver: 'border-slate-300 text-slate-200', Gold: 'border-gold text-gold',
@@ -26,13 +27,14 @@ function RankIcon({ tier }: { tier: string }) {
 
 export function RankBadge({ rank, rating }: { rank: RankInfo; rating: number }) {
   const p = rankProgress(rating, rank)
+  const { t, tx, rank: rankLabel } = useI18n()
   return (
     <div className={`space-y-1 rounded-lg border-2 bg-surface p-3 ${TIER_COLOR[rank.tier] ?? ''}`}>
-      <p className="flex items-center gap-2 font-display text-2xl"><RankIcon tier={rank.tier} />{rankName(rank)}</p>
-      <div className="h-2 overflow-hidden rounded bg-bg" role="progressbar" aria-label="Progress to next rank" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
+      <p className="flex items-center gap-2 font-display text-2xl"><RankIcon tier={rank.tier} />{rankLabel(rank)}</p>
+      <div className="h-2 overflow-hidden rounded bg-bg" role="progressbar" aria-label={t('rank.progress')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(p * 100)}>
         <div className="h-full bg-gold" style={{ width: `${p * 100}%` }} />
       </div>
-      <p className="text-sm text-slate-200">{rank.next == null ? 'Top rank reached' : `${rank.next - rating} to ${rank.nextName}`}</p>
+      <p className="text-sm text-slate-200">{rank.next == null ? t('rank.top') : t('rank.toNext', { points: rank.next - rating, name: tx(rank.nextName ?? '') })}</p>
     </div>
   )
 }

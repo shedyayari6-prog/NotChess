@@ -4,9 +4,6 @@ import { PIECES } from '../../engine/pieces'
 import type { PieceVisual } from '../../skins/types'
 import { safeImageUrl, safePalette } from '../../utils/economy'
 
-export const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' }
-export const colorNames = { w: 'White', b: 'Black' }
-
 export function PieceIcon({ type, color, special, shadowed = false, visual }: {
   type: PieceType; color: Color; special?: Kind; shadowed?: boolean; visual?: PieceVisual
 }) {

@@ -511,3 +511,9 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* Right-to-left languages: the Pass is an art composition (absolute positions, a level track that
+   runs 1 to 30 from the left), so its geometry stays left-to-right. Each piece of text still takes
+   its own direction from its content. */
+html[dir='rtl'] .notpawn-shell { direction: ltr; }
+html[dir='rtl'] .notpawn-shell :is(h1, h2, p, strong, small, b, em, label, .reward-description, .reward-action, .reward-value, .xp-label span, .king-caption span) { unicode-bidi: plaintext; }

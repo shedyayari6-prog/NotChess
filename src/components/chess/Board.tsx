@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { useSettings } from '../../hooks/useSettings'
 import { PIECES } from '../../engine/pieces'
+import { useI18n } from '../../i18n'
 import type { Color, Snapshot, Square } from '../../engine/types'
-import { colorNames, PieceIcon, pieceNames } from './PieceIcon'
+import { PieceIcon } from './PieceIcon'
 import type { EquippedVisuals } from '../../skins/types'
 import { visualForPiece } from '../../skins/types'
 
@@ -19,6 +20,7 @@ const files = 'abcdefgh'
 
 export function Board({ game, flipped, visuals, onSelect, onDrop }: Props) {
   const settings = useSettings()
+  const { t, tx } = useI18n()
   const showLegal = settings.showLegalMoves
   const at = useMemo(() => {
     const pieces = new Map(game.pieces.filter((p) => !p.hidden).map((p) => [p.square, p]))
@@ -76,7 +78,7 @@ export function Board({ game, flipped, visuals, onSelect, onDrop }: Props) {
     setDrag(undefined)
   }
   return (
-    <div className="board-frame" data-theme={settings.boardTheme}><div
+    <div className="board-frame" dir="ltr" data-theme={settings.boardTheme}><div
       className="board-grid relative grid aspect-square w-full grid-cols-8 grid-rows-8 select-none touch-none"
       onPointerDown={pointerDown}
       onPointerMove={pointerMove}
@@ -101,7 +103,7 @@ export function Board({ game, flipped, visuals, onSelect, onDrop }: Props) {
         const took = game.lastMove?.to === sq && game.lastMove.captured
         return (
           <button key={sq} type="button" onClick={() => onSelect(sq)} data-square={sq}
-            aria-label={`${sq}${piece ? ` ${colorNames[piece.color]} ${pieceNames[piece.type]}` : ''}${piece?.special ? ` (${PIECES[piece.special].name})` : ''}${target ? ', legal move' : ''}${aimed ? ', ability target' : ''}${stoneWall ? ', protected by stone wall' : ''}`}
+            aria-label={[`${sq}${piece ? ` ${t(`piece.${piece.color}${piece.type}`)}` : ''}${piece?.special ? ` (${tx(PIECES[piece.special].name)})` : ''}`, target && t('board.legalMove'), aimed && t('board.abilityTarget'), stoneWall && t('board.protected')].filter(Boolean).join(t('sep'))}
             className={`relative cursor-pointer focus-visible:z-20 focus-visible:outline-3 focus-visible:outline-gold ${mark} ${took ? 'inset-ring-4 inset-ring-red-500' : ''} ${aimed ? 'inset-ring-4 inset-ring-cyan-400' : ''} ${game.affected.includes(sq) ? 'animate-[pulse_0.6s_3] motion-reduce:animate-none' : ''}`}>
             {took && <span className="burst" />}
             {stoneWall && <span className="stone-wall-square pointer-events-none absolute inset-0" />}

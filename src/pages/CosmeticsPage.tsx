@@ -4,12 +4,13 @@ import { Button } from '../components/Button'
 import { PieceIcon } from '../components/chess/PieceIcon'
 import { CATALOG, CLASS_NAMES } from '../data/catalog'
 import { useEconomy } from '../hooks/useEconomy'
+import { useI18n } from '../i18n'
 import {
   equipCosmetic, loadOwnedCosmetics, loadTransactions, type Cosmetic, type Transaction,
 } from '../services/economy'
 import type { Kind } from '../engine/types'
 import type { EquippedVisuals, SkinTarget } from '../skins/types'
-import { cap, RARITY_COLOR, safeImageUrl, safePalette } from '../utils/economy'
+import { RARITY_COLOR, safeImageUrl, safePalette } from '../utils/economy'
 
 const targetPiece = (target: SkinTarget) => target === '*'
   ? CATALOG.find((piece) => piece.id === 'king')!
@@ -24,6 +25,7 @@ const visualForSkin = (skin: Cosmetic): EquippedVisuals[SkinTarget] => ({
 
 export function CosmeticsPage() {
   const { cosmetics, equippedSkins, equippedVisuals, setEquippedSkin, skinError } = useEconomy()
+  const { t, tx, rarity: rarityName, dateTime } = useI18n()
   const [owned, setOwned] = useState<string[]>()
   const [history, setHistory] = useState<Transaction[]>([])
   const [target, setTarget] = useState<SkinTarget>('*')
@@ -51,7 +53,7 @@ export function CosmeticsPage() {
     }
   }
 
-  if (!owned) return error ? <p role="alert">{error}</p> : <p role="status">Loading skins…</p>
+  if (!owned) return error ? <p role="alert">{tx(error)}</p> : <p role="status">{t('skins.loading')}</p>
 
   const selectedPiece = targetPiece(target)
   const selectedSpecial = selectedPiece.isSpecial ? selectedPiece.id as Kind : undefined
@@ -62,25 +64,25 @@ export function CosmeticsPage() {
   const inherited = !equippedSkins[target] && target !== '*' && Boolean(equippedSkins['*'])
 
   const targetOptions: { id: SkinTarget; label: string }[] = [
-    { id: '*', label: 'All pieces' },
-    ...(['k', 'q', 'r', 'b', 'n', 'p'] as const).map((id) => ({ id, label: CLASS_NAMES[id] })),
-    ...CATALOG.filter((piece) => piece.isSpecial).map((piece) => ({ id: piece.id as Kind, label: piece.name })),
+    { id: '*', label: t('skin.allPieces') },
+    ...(['k', 'q', 'r', 'b', 'n', 'p'] as const).map((id) => ({ id, label: tx(CLASS_NAMES[id]) })),
+    ...CATALOG.filter((piece) => piece.isSpecial).map((piece) => ({ id: piece.id as Kind, label: tx(piece.name) })),
   ]
 
   return (
     <div className="space-y-5">
       <header className="panel space-y-3 border-2 border-gold/50 bg-[#21172f]/90 p-4 sm:p-6">
-        <p className="text-xs font-black uppercase tracking-[.22em] text-purple-200">Appearance only · no gameplay effect</p>
-        <h1 className="font-display text-3xl text-gold">Piece Skins</h1>
+        <p className="text-xs font-black uppercase tracking-[.22em] text-purple-200">{t('skins.eyebrow')}</p>
+        <h1 className="font-display text-3xl text-gold">{t('skins.title')}</h1>
         <p className="max-w-3xl text-sm text-slate-200">
-          Equip skins independently from your army. Piece type, movement, abilities, rarity, and the four-special-piece limit never change.
+          {t('skins.intro')}
         </p>
         <label className="flex flex-wrap items-center gap-2 font-bold">
-          Customize
+          {t('skins.customize')}
           <select className="input-game min-w-48 rounded-lg p-2" value={target} onChange={(e) => setTarget(e.target.value as SkinTarget)}>
             {targetOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
           </select>
-          <span className="text-sm text-slate-300">Current piece: {selectedPiece.name}</span>
+          <span className="text-sm text-slate-300">{t('skins.current', { piece: tx(selectedPiece.name) })}</span>
         </label>
         <div className="flex items-center gap-3">
           <div className="grid size-16 place-items-center rounded-xl border border-gold/60 bg-black/30 p-1">
@@ -88,23 +90,23 @@ export function CosmeticsPage() {
               visual={equippedVisuals[target] ?? equippedVisuals['*']} />
           </div>
           <div>
-            <strong>{activeId ? cosmetics.find((skin) => skin.id === activeId)?.name ?? 'Equipped skin' : 'Classic appearance'}</strong>
-            <p className="text-xs text-slate-300">{inherited ? 'Inherited from All pieces' : `Saved for ${targetOptions.find((option) => option.id === target)?.label}`}</p>
+            <strong>{activeId ? tx(cosmetics.find((skin) => skin.id === activeId)?.name ?? t('skins.equippedSkin')) : t('skins.classic')}</strong>
+            <p className="text-xs text-slate-300">{inherited ? t('skins.inherited') : t('skins.savedFor', { target: targetOptions.find((option) => option.id === target)?.label ?? '' })}</p>
           </div>
-          {equippedSkins[target] && <Button disabled={busy} onClick={() => equip(null)}>Unequip</Button>}
-          {inherited && <Button disabled={busy} onClick={() => equip(null, '*')}>Unequip all-piece skin</Button>}
+          {equippedSkins[target] && <Button disabled={busy} onClick={() => equip(null)}>{t('skins.unequip')}</Button>}
+          {inherited && <Button disabled={busy} onClick={() => equip(null, '*')}>{t('skins.unequipAll')}</Button>}
         </div>
       </header>
 
-      {(error || skinError) && <p role="alert" className="rounded border border-red-500 bg-red-950/60 p-3">{error || skinError}</p>}
+      {(error || skinError) && <p role="alert" className="rounded border border-red-500 bg-red-950/60 p-3">{tx(error || skinError || '')}</p>}
 
-      <section className="space-y-3" aria-label="Available skins">
+      <section className="space-y-3" aria-label={t('skins.available')}>
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
-            <h2 className="font-display text-2xl text-gold">Compatible skins</h2>
-            <p className="text-sm text-slate-300">Only skins compatible with {selectedPiece.name} are shown.</p>
+            <h2 className="font-display text-2xl text-gold">{t('skins.compatible')}</h2>
+            <p className="text-sm text-slate-300">{t('skins.onlyCompatible', { piece: tx(selectedPiece.name) })}</p>
           </div>
-          <Link to="/shop" className="text-sm font-bold text-gold underline">Shop skins</Link>
+          <Link to="/shop" className="text-sm font-bold text-gold underline">{t('skins.shop')}</Link>
         </div>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {visible.map((skin) => {
@@ -120,38 +122,37 @@ export function CosmeticsPage() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-display text-lg font-bold">{skin.name}</h3>
-                      <span className={`text-xs font-black uppercase ${rarity}`}>{cap(skin.rarity)}</span>
-                      {isOwned && <span className="rounded-full border border-green-300/50 bg-green-900/30 px-2 py-0.5 text-[10px] font-black uppercase text-green-200">Owned</span>}
+                      <h3 className="font-display text-lg font-bold">{tx(skin.name)}</h3>
+                      <span className={`text-xs font-black uppercase ${rarity}`}>{rarityName(skin.rarity)}</span>
+                      {isOwned && <span className="rounded-full border border-green-300/50 bg-green-900/30 px-2 py-0.5 text-[10px] font-black uppercase text-green-200">{t('common.owned')}</span>}
                     </div>
-                    <p className="mt-1 text-sm text-slate-200">{skin.description}</p>
+                    <p className="mt-1 text-sm text-slate-200">{tx(skin.description)}</p>
                     <p className="mt-1 text-xs text-slate-400">
-                      {skin.target_piece === '*' ? (skin.image_url ? 'All pieces' : 'All standard pieces') : `For ${targetPiece(skin.target_piece).name}`}
+                      {skin.target_piece === '*' ? (skin.image_url ? t('skin.allPieces') : t('skin.allStandard')) : t('skin.for', { piece: tx(targetPiece(skin.target_piece).name) })}
                     </p>
                   </div>
                 </div>
                 {isEquipped
-                  ? <span className="rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-center font-bold text-gold">✓ Equipped</span>
+                  ? <span className="rounded-lg border border-gold/50 bg-gold/10 px-3 py-2 text-center font-bold text-gold">{t('skins.equipped')}</span>
                   : isOwned
-                    ? <Button variant="gold" disabled={busy} onClick={() => equip(skin.id)}>Equip {skin.name}</Button>
+                    ? <Button variant="gold" disabled={busy} onClick={() => equip(skin.id)}>{t('skins.equip', { name: tx(skin.name) })}</Button>
                     : skin.active && skin.unlock_method === 'shop'
-                      ? <Link to="/shop" className="rounded-lg border border-purple-300/40 bg-purple-900/30 px-3 py-2 text-center font-bold text-purple-100">Locked · Available in Shop</Link>
-                      : <span className="rounded-lg border border-purple-300/30 px-3 py-2 text-center text-sm text-slate-300">Unlock via {cap(skin.unlock_method)}</span>}
+                      ? <Link to="/shop" className="rounded-lg border border-purple-300/40 bg-purple-900/30 px-3 py-2 text-center font-bold text-purple-100">{t('skins.lockedShop')}</Link>
+                      : <span className="rounded-lg border border-purple-300/30 px-3 py-2 text-center text-sm text-slate-300">{t('skins.unlockVia', { method: tx(skin.unlock_method.charAt(0).toUpperCase() + skin.unlock_method.slice(1)) })}</span>}
               </li>
             )
           })}
         </ul>
-        {!visible.length && <p className="panel p-4 text-slate-300">No compatible skins are available for this piece yet.</p>}
+        {!visible.length && <p className="panel p-4 text-slate-300">{t('skins.none')}</p>}
       </section>
 
       <section className="space-y-2">
-        <h2 className="font-display text-2xl">Recent transactions</h2>
+        <h2 className="font-display text-2xl">{t('skins.transactions')}</h2>
         <ul className="space-y-1 text-sm">
           {history.map((transaction) => <li key={transaction.id} className="font-mono">
-            {new Date(transaction.created_at).toLocaleString()} · {transaction.type} · {transaction.amount > 0 ? '+' : ''}
-            {transaction.amount} {transaction.asset}{transaction.ref_id ? ` (${transaction.ref_id})` : ''} · {transaction.status}
+            {dateTime(transaction.created_at)} · {tx(transaction.type)} · <bdi dir="ltr">{transaction.amount > 0 ? '+' : ''}{transaction.amount}</bdi> {tx(transaction.asset)}{transaction.ref_id ? ` (${transaction.ref_id})` : ''} · {tx(transaction.status)}
           </li>)}
-          {!history.length && <li>None yet.</li>}
+          {!history.length && <li>{t('skins.noneYet')}</li>}
         </ul>
       </section>
     </div>

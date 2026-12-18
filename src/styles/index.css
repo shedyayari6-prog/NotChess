@@ -13,6 +13,13 @@
 
 body { @apply bg-bg font-sans text-text antialiased; }
 
+/* ---------- Languages ---------- */
+/* Alegreya has no Arabic glyphs; Cairo covers Arabic and Latin with a matching weight range. */
+html[lang='ar'] { --font-display: 'Cairo', system-ui, sans-serif; --font-sans: 'Cairo', system-ui, sans-serif; }
+/* Letter-spacing pulls Arabic letters apart and breaks their joins. */
+html[lang='ar'] *, html[lang='ar'] *::before, html[lang='ar'] *::after { letter-spacing: normal !important; }
+html[lang='ar'] body { line-height: 1.6; }
+
 @keyframes page-in { from { opacity: 0; transform: translateY(4px); } }
 [data-motion='off'] *, [data-motion='off'] *::before, [data-motion='off'] *::after { animation: none !important; transition: none !important; }
 [data-motion='reduced'] *, [data-motion='reduced'] *::before, [data-motion='reduced'] *::after { animation: none !important; transition-duration: 80ms !important; }
@@ -56,7 +63,7 @@ a.tile:hover { transform: translateY(-3px); }
 .rarity-epic { --c1: #e9d5ff; --c2: #9333ea; }
 .rarity-legendary { --c1: #fef08a; --c2: #d97706; }
 .rarity-mythical { --c1: #f0abfc; --c2: #22d3ee; }
-.pcard { display: block; width: 100%; text-align: left; cursor: pointer; transition: transform .15s, filter .15s; }
+.pcard { display: block; width: 100%; text-align: start; cursor: pointer; transition: transform .15s, filter .15s; }
 .pcard:hover { transform: translateY(-3px) scale(1.02); }
 .pcard.is-selected { transform: translateY(-4px) scale(1.04); filter: drop-shadow(0 0 10px #facc15); }
 .pcard.is-locked .card-art { filter: grayscale(1) brightness(.5); }

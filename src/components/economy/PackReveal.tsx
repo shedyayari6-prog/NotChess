@@ -3,9 +3,10 @@ import { Button } from '../Button'
 import { Art } from './PieceArt'
 import { CATALOG } from '../../data/catalog'
 import { useSettings } from '../../hooks/useSettings'
+import { useI18n } from '../../i18n'
 import { play, type Sound } from '../../lib/sound'
 import type { PackReward } from '../../services/economy'
-import { cap, RARITY_COLOR } from '../../utils/economy'
+import { RARITY_COLOR } from '../../utils/economy'
 
 type Phase = 'preparing' | 'charging' | 'burst' | 'revealing' | 'ready' | 'collected'
 const RARITIES = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythical']
@@ -22,6 +23,7 @@ function revealSound(rarity: string): Sound {
 /** Rewards are displayed only after the economy RPC has stored and returned them. */
 export function PackReveal({ rewards, replayed, packArtwork, onClose }: { rewards: PackReward[]; replayed: boolean; packArtwork?: string; onClose: () => void }) {
   const settings = useSettings()
+  const { t, tx, rarity: rarityName } = useI18n()
   const [phase, setPhase] = useState<Phase>(() => settings.motion === 'full' ? 'preparing' : 'ready')
   const [revealed, setRevealed] = useState(() => settings.motion === 'full' ? 0 : rewards.length)
   const soundedStages = useRef(new Set<Phase>())
@@ -72,26 +74,26 @@ export function PackReveal({ rewards, replayed, packArtwork, onClose }: { reward
       setPhase('collected')
     } else if (canClose) onClose()
   }
-  const title = phase === 'preparing' ? 'A seal has been broken'
-    : phase === 'charging' ? 'The magic is gathering…'
-      : phase === 'burst' ? 'The pack is opening!'
-        : phase === 'revealing' ? 'The contents are emerging…'
-          : phase === 'collected' ? 'Added to your collection'
-            : 'Your rewards'
+  const title = phase === 'preparing' ? t('pack.preparing')
+    : phase === 'charging' ? t('pack.charging')
+      : phase === 'burst' ? t('pack.burst')
+        : phase === 'revealing' ? t('pack.revealing')
+          : phase === 'collected' ? t('pack.collected')
+            : t('pack.ready')
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Pack opening"
+      aria-label={t('pack.dialog')}
       tabIndex={-1}
       className={`pack-overlay pack-rarity-${highestRarity}`}
       onKeyDown={(e) => { if (e.key === 'Escape' && canClose) onClose() }}
     >
       <div className="pack-dialog">
         <h2 className="font-display text-3xl text-gold" aria-live="polite">{title}</h2>
-        <p className="sr-only" role="status">{phase === 'collected' ? 'Rewards added to your collection.' : ''}</p>
-        {replayed && <p role="status">This pack was already opened. Showing its stored rewards; nothing is charged again.</p>}
+        <p className="sr-only" role="status">{phase === 'collected' ? t('pack.addedSr') : ''}</p>
+        {replayed && <p role="status">{t('pack.replayed')}</p>}
 
         {cinematic && (
           <div className={`pack-cinematic pack-stage-${phase}`} aria-hidden="true">
@@ -118,15 +120,15 @@ export function PackReveal({ rewards, replayed, packArtwork, onClose }: { reward
                   {isRevealed ? (
                     <div className={`pack-reward-card ${RARITY_COLOR[rarity] ?? ''}`}>
                       {piece ? <Art p={piece} /> : <div className="pack-reward-placeholder" aria-hidden="true">✦</div>}
-                      <strong className="block">{piece?.name ?? cap(reward.piece)}</strong>
-                      <span className="block text-sm">{cap(reward.rarity)}</span>
-                      {piece && <p className="mt-1 text-xs text-slate-200">{piece.abilityText || piece.description}</p>}
+                      <strong className="block">{tx(piece?.name ?? reward.piece.charAt(0).toUpperCase() + reward.piece.slice(1))}</strong>
+                      <span className="block text-sm">{rarityName(reward.rarity)}</span>
+                      {piece && <p className="mt-1 text-xs text-slate-200">{tx(piece.abilityText || piece.description)}</p>}
                       <span className={`mt-2 block text-sm ${reward.duplicate ? 'text-sky-300' : 'text-gold'}`}>
-                        {reward.duplicate ? `Duplicate → ${reward.fragments ?? 0} fragments` : 'New piece · Added to collection'}
+                        {reward.duplicate ? t('pack.duplicate', { n: reward.fragments ?? 0 }) : t('pack.new')}
                       </span>
                     </div>
                   ) : (
-                    <div className="pack-card-back" aria-label={`Reward ${i + 1} is being revealed`}>
+                    <div className="pack-card-back" aria-label={t('pack.cardBack', { n: i + 1 })}>
                       <span>N</span><small>NOTCHESS</small>
                     </div>
                   )}
@@ -137,9 +139,9 @@ export function PackReveal({ rewards, replayed, packArtwork, onClose }: { reward
         )}
 
         <div className="flex flex-wrap justify-center gap-2">
-          {(cinematic || phase === 'revealing') && <Button autoFocus={phase === 'preparing'} playSound={false} onClick={skip}>Skip animation</Button>}
-          {phase === 'ready' && !replayed && <Button autoFocus playSound={false} variant="gold" onClick={finish}>Collect rewards</Button>}
-          {canClose && <Button autoFocus playSound={false} onClick={finish}>{replayed ? 'Close' : 'Done'}</Button>}
+          {(cinematic || phase === 'revealing') && <Button autoFocus={phase === 'preparing'} playSound={false} onClick={skip}>{t('pack.skip')}</Button>}
+          {phase === 'ready' && !replayed && <Button autoFocus playSound={false} variant="gold" onClick={finish}>{t('pack.collect')}</Button>}
+          {canClose && <Button autoFocus playSound={false} onClick={finish}>{replayed ? t('common.close') : t('common.done')}</Button>}
         </div>
       </div>
     </div>

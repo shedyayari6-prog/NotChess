@@ -2,15 +2,18 @@ import type { ReactNode } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
 import { CurrencyBar } from '../components/economy/CurrencyBar'
+import { LanguageSwitcher } from '../components/LanguageSwitcher'
+import { useI18n } from '../i18n'
 
 const SCENES: [string, string][] = [
   ['/arcade', 'shop'], ['/shop', 'shop'], ['/collection', 'collection'], ['/armies', 'army_builder'], ['/online', 'matchmaking'],
   ['/play', 'matchmaking'], ['/pass', 'main_menu'], ['/profile', 'profile'], ['/', 'main_menu'],
 ]
-const TABS = [['/', '🏰', 'Home'], ['/online', '⚔️', 'Battle'], ['/collection', '🃏', 'Cards'], ['/arcade', '✨', 'Arcade'], ['/pass', '♟️', 'Pass'], ['/armies', '🛡️', 'Armies']] as const
+const TABS = [['/', '🏰', 'nav.home'], ['/online', '⚔️', 'nav.battle'], ['/collection', '🃏', 'nav.cards'], ['/arcade', '✨', 'nav.arcade'], ['/pass', '♟️', 'nav.pass'], ['/armies', '🛡️', 'nav.armies']] as const
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { session } = useAuth()
+  const { t } = useI18n()
   const path = useLocation().pathname
   const scene = SCENES.find(([p]) => (p === '/' ? path === '/' : path.startsWith(p)))?.[1]
   const tab = (to: string, icon: string, label: string) => (
@@ -28,15 +31,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
       <header className="mb-3 flex flex-wrap items-center gap-3">
-        <Link to="/" aria-label="NotChess home" className="shrink-0">
+        <Link to="/" aria-label={t('nav.homeAria')} className="shrink-0">
           <img src="/assets/logo.png" alt="NotChess" className="h-10 w-auto max-w-[42vw] object-contain" />
         </Link>
         {session && <CurrencyBar />}
-        <nav aria-label="Main" className="panel fixed inset-x-2 bottom-2 z-20 flex gap-1 p-1 md:static md:ml-auto md:inset-auto md:rounded-2xl">
-          {TABS.map(([to, icon, label]) => tab(to, icon, label))}
-          {tab(session ? '/profile' : '/login', '👤', session ? 'Profile' : 'Log in')}
+        <nav aria-label={t('nav.main')} className="panel fixed inset-x-2 bottom-2 z-20 flex gap-1 p-1 md:static md:ms-auto md:inset-auto md:rounded-2xl">
+          {TABS.map(([to, icon, label]) => tab(to, icon, t(label)))}
+          {tab(session ? '/profile' : '/login', '👤', session ? t('nav.profile') : t('nav.login'))}
         </nav>
-        <NavLink to="/settings" aria-label="Settings" className="ml-auto text-3xl md:ml-0">⚙️</NavLink>
+        <div className="ms-auto flex items-center gap-2 md:ms-0">
+          <LanguageSwitcher />
+          <NavLink to="/settings" aria-label={t('nav.settings')} className="text-3xl">⚙️</NavLink>
+        </div>
       </header>
       <main>{children}</main>
     </div>

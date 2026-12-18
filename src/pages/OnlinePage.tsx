@@ -5,10 +5,10 @@ import { Dialog } from '../components/Dialog'
 import { Board } from '../components/chess/Board'
 import { AbilityPanel } from '../components/chess/AbilityPanel'
 import { MoveHistory } from '../components/chess/MoveHistory'
-import { colorNames } from '../components/chess/PieceIcon'
-import { CATALOG } from '../data/catalog'
+import { CATALOG, CLASS_NAMES } from '../data/catalog'
 import { useAuth } from '../hooks/useAuth'
 import { useGameSounds } from '../hooks/useGameSounds'
+import { useI18n } from '../i18n'
 import { useChessGame } from '../hooks/useChessGame'
 import { MULTIPLAYER_URL, useOnline } from '../hooks/useOnline'
 import { TIME_CONTROLS, type ClientMessage, type MatchView, type TimeControl } from '../online/protocol'
@@ -18,16 +18,18 @@ const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 
 
 export function OnlinePage() {
   const { session } = useAuth()
+  const { t } = useI18n()
   const token = useRef(session?.access_token)
   token.current = session?.access_token
   const online = useOnline(useCallback(() => token.current, []))
-  if (!MULTIPLAYER_URL) return <p role="alert">Online play is not configured. Set VITE_MULTIPLAYER_URL.</p>
+  if (!MULTIPLAYER_URL) return <p role="alert">{t('online.notConfigured')}</p>
   return online.match
     ? <Match match={online.match} send={online.send} leave={online.leave} status={online.status} error={online.error} />
     : <Lobby {...online} />
 }
 
 function Lobby({ status, queued, room, error, send }: ReturnType<typeof useOnline>) {
+  const { t, tx } = useI18n()
   const [armies, setArmies] = useState<Army[]>([])
   const [armyId, setArmyId] = useState('classic')
   const [tc, setTc] = useState<TimeControl>('10+5')
@@ -38,30 +40,30 @@ function Lobby({ status, queued, room, error, send }: ReturnType<typeof useOnlin
   const ready = status === 'open' && !queued && !room
   return (
     <div className="panel mx-auto max-w-md space-y-3 p-4">
-      <h1 className="font-display text-3xl text-gold">Online</h1>
-      <p role="status">{status === 'open' ? 'Connected' : status === 'connecting' ? 'Connecting…' : 'Disconnected. Retrying…'}</p>
-      {error && <p role="alert" className="text-red-400">{error}</p>}
-      <label className="block">Army{' '}
+      <h1 className="font-display text-3xl text-gold">{t('online.title')}</h1>
+      <p role="status">{status === 'open' ? t('online.connected') : status === 'connecting' ? t('online.connecting') : t('online.disconnected')}</p>
+      {error && <p role="alert" className="text-red-400">{tx(error)}</p>}
+      <label className="block">{t('online.army')}{' '}
         <select value={armyId} onChange={(e) => setArmyId(e.target.value)} className="input-game p-2">
-          <option value="classic">Classic Chess (no special pieces)</option>
+          <option value="classic">{t('online.classic')}</option>
           {armies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </select>
       </label>
-      <label className="block">Time{' '}
+      <label className="block">{t('online.time')}{' '}
         <select value={tc} onChange={(e) => setTc(e.target.value as TimeControl)} className="input-game p-2">
-          {Object.keys(TIME_CONTROLS).map((k) => <option key={k}>{k}</option>)}
+          {Object.keys(TIME_CONTROLS).map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
       </label>
-      {queued && <><p role="status">Searching for an opponent…</p><Button onClick={() => send({ t: 'cancel' })}>Cancel</Button></>}
-      {room && <><p role="status">Room code: <strong className="text-2xl text-gold">{room}</strong>. Waiting for a friend…</p><Button onClick={() => send({ t: 'cancel' })}>Close room</Button></>}
+      {queued && <><p role="status">{t('online.searching')}</p><Button onClick={() => send({ t: 'cancel' })}>{t('common.cancel')}</Button></>}
+      {room && <><p role="status">{t('online.roomCode')} <strong dir="ltr" className="text-2xl text-gold">{room}</strong>. {t('online.waiting')}</p><Button onClick={() => send({ t: 'cancel' })}>{t('online.closeRoom')}</Button></>}
       {ready && (
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="gold" onClick={() => send({ t: 'queue', mode: 'casual', ...base })}>Casual Clash</Button>
-          <Button onClick={() => send({ t: 'queue', mode: 'ranked', ...base })}>Ranked Clash</Button>
-          <Button onClick={() => send({ t: 'room.create', ...base })}>Create friend room</Button>
+          <Button variant="gold" onClick={() => send({ t: 'queue', mode: 'casual', ...base })}>{t('mode.casual')}</Button>
+          <Button onClick={() => send({ t: 'queue', mode: 'ranked', ...base })}>{t('mode.ranked')}</Button>
+          <Button onClick={() => send({ t: 'room.create', ...base })}>{t('online.createRoom')}</Button>
           <span className="flex gap-1">
-            <input aria-label="Room code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} className="w-24 rounded border border-purple-dark bg-bg p-2 uppercase" />
-            <Button disabled={code.length < 6} onClick={() => send({ t: 'room.join', code, armyId: base.armyId })}>Join</Button>
+            <input aria-label={t('online.roomCodeLabel')} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} className="w-24 rounded border border-purple-dark bg-bg p-2 uppercase" />
+            <Button disabled={code.length < 6} onClick={() => send({ t: 'room.join', code, armyId: base.armyId })}>{t('online.join')}</Button>
           </span>
         </div>
       )}
@@ -70,6 +72,7 @@ function Lobby({ status, queued, room, error, send }: ReturnType<typeof useOnlin
 }
 
 function Match({ match, send, leave, status, error }: { match: MatchView; send: (m: ClientMessage) => void; leave: () => void; status: string; error: string }) {
+  const { t, tx } = useI18n()
   const game = useChessGame(match.setup, {
     actions: match.actions, color: match.you, result: match.result,
     send: (action, ply) => send({ t: 'move', ply, action }),
@@ -85,11 +88,11 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
   const who = (c: 'w' | 'b') => match.players.find((p) => p.color === c)!
   const visuals = { w: who('w').visuals, b: who('b').visuals }
   const row = (c: 'w' | 'b') => (
-    <PlayerBar name={who(c).name} label={c === me ? 'you' : colorNames[c]} color={c} online={who(c).online} active={match.clock.running === c} clock={fmt(left(c))} />
+    <PlayerBar name={who(c).name} label={c === me ? t('online.you') : t(`color.${c}`)} color={c} online={who(c).online} active={match.clock.running === c} clock={fmt(left(c))} />
   )
   const result = match.result
-  const specials = (c: 'w' | 'b') => who(c).army.filter((id) => CATALOG.find((p) => p.id === id)?.isSpecial).map((id) => CATALOG.find((p) => p.id === id)!.name).join(', ') || 'none'
-  const status_ = result ? 'Game over' : game.turn === me ? 'Your turn' + (game.inCheck ? ': check!' : '') : `${colorNames[game.turn]}’s turn`
+  const specials = (c: 'w' | 'b') => who(c).army.filter((id) => CATALOG.find((p) => p.id === id)?.isSpecial).map((id) => tx(CATALOG.find((p) => p.id === id)!.name)).join(t('sep')) || t('online.none')
+  const status_ = result ? t('online.gameOver') : game.turn === me ? t(game.inCheck ? 'online.yourTurnCheck' : 'online.yourTurn') : t('game.turn', { color: t(`color.${game.turn}`) })
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
@@ -100,36 +103,36 @@ function Match({ match, send, leave, status, error }: { match: MatchView; send: 
       </div>
       <aside className="flex flex-col gap-3">
         <p role="status" className="panel px-3 py-2 text-xl font-bold text-gold">{status_}</p>
-        {status !== 'open' && <p role="alert">Connection lost. Reconnecting; your clock keeps running.</p>}
-        {error && <p role="alert" className="text-red-400">{error}</p>}
-        {!who(them).online && !result && <p role="status">Opponent disconnected. They have a short grace period to return.</p>}
+        {status !== 'open' && <p role="alert">{t('online.connectionLost')}</p>}
+        {error && <p role="alert" className="text-red-400">{tx(error)}</p>}
+        {!who(them).online && !result && <p role="status">{t('online.opponentGone')}</p>}
         {game.effects.filter((e) => e.type === 'stoneWall').map((e) => (
           <p key={e.id} role="status" className="rounded border border-stone-300 bg-stone-900/70 p-2 text-stone-100">
-            Stone Wall protects the King and nearby allies for {e.turns} opponent turn{e.turns === 1 ? '' : 's'}.
+            {t('game.stoneWall', { count: e.turns })}
           </p>
         ))}
-        <p className="text-sm">{match.mode} · {match.tc}{match.classic ? ' · classic' : ''}<br />Specials: you {specials(me)}; opponent {specials(them)}</p>
+        <p className="text-sm">{t(`mode.${match.mode}`)} · {match.tc}{match.classic ? ` · ${t('online.classicTag')}` : ''}<br />{t('online.specials', { you: specials(me), opponent: specials(them) })}</p>
         {!result && (
           <div className="grid grid-cols-2 gap-2">
             {match.drawOffer === them
-              ? <><Button onClick={() => send({ t: 'draw.accept' })}>Accept draw</Button><Button onClick={() => send({ t: 'draw.decline' })}>Decline</Button></>
-              : <Button disabled={match.drawOffer === me} onClick={() => send({ t: 'draw.offer' })}>{match.drawOffer === me ? 'Draw offered' : 'Offer draw'}</Button>}
-            <Button onClick={() => setConfirm(true)}>Resign</Button>
-            {game.claim && <Button onClick={() => send({ t: 'claim' })}>Claim draw</Button>}
+              ? <><Button onClick={() => send({ t: 'draw.accept' })}>{t('online.acceptDraw')}</Button><Button onClick={() => send({ t: 'draw.decline' })}>{t('online.decline')}</Button></>
+              : <Button disabled={match.drawOffer === me} onClick={() => send({ t: 'draw.offer' })}>{match.drawOffer === me ? t('online.drawOffered') : t('game.offerDraw')}</Button>}
+            <Button onClick={() => setConfirm(true)}>{t('game.resign')}</Button>
+            {game.claim && <Button onClick={() => send({ t: 'claim' })}>{t('online.claimDraw')}</Button>}
           </div>
         )}
         <AbilityPanel game={game} />
         <MoveHistory history={game.history} />
       </aside>
       {game.pending && (
-        <Dialog title="Promote pawn to" onCancel={game.cancelPromotion}>
-          {(['q', 'r', 'b', 'n'] as const).map((p) => <Button key={p} onClick={() => game.promote(p)}>{p.toUpperCase()}</Button>)}
+        <Dialog title={t('game.promote')} onCancel={game.cancelPromotion}>
+          {(['q', 'r', 'b', 'n'] as const).map((p) => <Button key={p} aria-label={tx(CLASS_NAMES[p])} onClick={() => game.promote(p)}>{p.toUpperCase()}</Button>)}
         </Dialog>
       )}
-      {confirm && <Dialog title="Resign this match?" onCancel={() => setConfirm(false)}><Button onClick={() => { send({ t: 'resign' }); setConfirm(false) }}>Resign</Button></Dialog>}
+      {confirm && <Dialog title={t('online.resignTitle')} onCancel={() => setConfirm(false)}><Button onClick={() => { send({ t: 'resign' }); setConfirm(false) }}>{t('game.resign')}</Button></Dialog>}
       {result && (
-        <Dialog title={result.winner ? (result.winner === me ? 'VICTORY' : 'DEFEAT') : 'DRAW'} onCancel={leave} cancelLabel="Back to lobby">
-          <p className="w-full text-sm opacity-80">by {result.reason}</p>
+        <Dialog verdict title={result.winner ? (result.winner === me ? t('online.victory') : t('online.defeat')) : t('online.draw')} onCancel={leave} cancelLabel={t('online.backToLobby')}>
+          <p className="w-full text-sm opacity-80">{t('online.by', { reason: tx(result.reason) })}</p>
         </Dialog>
       )}
     </div>

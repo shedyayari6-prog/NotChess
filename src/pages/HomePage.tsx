@@ -1,17 +1,20 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../hooks/useAuth'
+import { useI18n } from '../i18n'
 import { loadProfile, type Profile } from '../services/account'
 
 const online = Boolean(import.meta.env.VITE_MULTIPLAYER_URL)
-const pieces = ['teleporter', 'guardian', 'dragon', 'phoenix', 'wizard', 'ice_mage', 'Sacrificateur']
+// [artwork file, English name]
+const pieces = [['teleporter', 'Teleporter'], ['guardian', 'Guardian'], ['dragon', 'Dragon'], ['phoenix', 'Phoenix'], ['wizard', 'Wizard'], ['ice_mage', 'Ice Mage'], ['Sacrificateur', 'Sacreficer']] as const
 const TILES = [
-  ['/collection', '🃏', 'Collection'], ['/armies', '🛡️', 'Army Builder'], ['/arcade', '✨', 'Arcane Machine'], ['/play', '♟️', 'Pass & Play'], ['/settings', '⚙️', 'Settings'],
-  ['/shop', '🛒', 'Shop'], ['/missions', '📜', 'Missions'], ['/leaderboard', '🏆', 'Leaderboard'],
+  ['/collection', '🃏', 'tile.collection'], ['/armies', '🛡️', 'tile.armies'], ['/arcade', '✨', 'tile.arcade'], ['/play', '♟️', 'tile.play'], ['/settings', '⚙️', 'tile.settings'],
+  ['/shop', '🛒', 'tile.shop'], ['/missions', '📜', 'tile.missions'], ['/leaderboard', '🏆', 'tile.leaderboard'],
 ] as const
 
 export function HomePage() {
   const { session } = useAuth()
+  const { t, tx } = useI18n()
   const [profile, setProfile] = useState<Profile>()
   useEffect(() => {
     if (session) loadProfile(session.user.id).then((d) => setProfile(d.profile), () => undefined)
@@ -24,36 +27,36 @@ export function HomePage() {
       <section className="panel flex items-center gap-3 p-3">
         <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-full border-[3px] border-gold bg-purple-dark text-2xl font-extrabold">
           {profile?.avatar_url ? <img src={profile.avatar_url} alt="" className="size-full object-cover" /> : (profile?.display_name[0] ?? '♟').toUpperCase()}
-          {profile && <span className="absolute -right-0 -bottom-0 rounded-full bg-gold px-1.5 text-xs font-extrabold text-[#3b2300]" aria-label={`Level ${profile.level}`}>{profile.level}</span>}
+          {profile && <span className="absolute -end-0 -bottom-0 rounded-full bg-gold px-1.5 text-xs font-extrabold text-[#3b2300]" aria-label={t('home.levelAria', { level: profile.level })}>{profile.level}</span>}
         </span>
         <div className="min-w-0 flex-1">
-          <strong className="block truncate text-lg">{profile?.display_name ?? 'Guest'}</strong>
-          <span className="text-sm opacity-80">{profile ? `Level ${profile.level} · ${profile.experience} XP` : 'Log in to play online and save armies'}</span>
+          <strong className="block truncate text-lg">{profile?.display_name ?? t('home.guest')}</strong>
+          <span className="text-sm opacity-80">{profile ? t('home.levelXp', { level: profile.level, xp: profile.experience }) : t('home.loginPrompt')}</span>
         </div>
-        {!session && <Link to="/login" className="btn-game">Log in</Link>}
+        {!session && <Link to="/login" className="btn-game">{t('nav.login')}</Link>}
       </section>
 
       <section className="grid place-items-center gap-4 py-4 text-center">
         <img src="/assets/logo.png" alt="NotChess" className="float w-72 max-w-[80%] rounded-3xl shadow-[0_0_40px_rgba(147,51,234,.7)]" />
-        <Link to={play} className="btn-game btn-gold btn-play">PLAY</Link>
+        <Link to={play} className="btn-game btn-gold btn-play">{t('home.play')}</Link>
         <div className="grid w-full max-w-sm grid-cols-2 gap-3">
-          <Link to={play} className="btn-game text-center">Casual Clash</Link>
-          <Link to={play} className="btn-game text-center">Ranked Clash</Link>
+          <Link to={play} className="btn-game text-center">{t('mode.casual')}</Link>
+          <Link to={play} className="btn-game text-center">{t('mode.ranked')}</Link>
         </div>
       </section>
 
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {TILES.map(([to, icon, label]) => (
-          <li key={to}><Link to={to} className="panel tile"><span className="icon">{icon}</span>{label}</Link></li>
+          <li key={to}><Link to={to} className="panel tile"><span className="icon">{icon}</span>{t(label)}</Link></li>
         ))}
       </ul>
       <section className="text-center">
-        <p className="font-display text-2xl text-gold">Chess with pieces that break the rules.</p>
+        <p className="font-display text-2xl text-gold">{t('home.tagline')}</p>
         <ul className="mt-4 grid grid-cols-3 gap-3 md:grid-cols-6">
-          {pieces.map((id) => (
+          {pieces.map(([id, name]) => (
             <li key={id} className="rounded-lg border border-purple-dark bg-surface p-2">
               <img src={`/assets/pieces/special/mvp/${id}.png`} alt="" className="mx-auto h-32 object-contain" />
-              <span className="capitalize">{id === 'Sacrificateur' ? 'Sacreficer' : id.replace('_', ' ')}</span>
+              <span>{tx(name)}</span>
             </li>
           ))}
         </ul>
