@@ -301,7 +301,10 @@ function validStoneWallCastle(s: State, a: StoneWallAction) {
 
 export function legalStoneWallCastle(actions: Action[], rookFrom: Square, setup?: Setup): StoneWallAction | undefined {
   if (snapshot(actions, setup).result) return
-  const s = replay(actions, setup).s
+  return stoneWallFrom(replay(actions, setup).s, rookFrom)
+}
+
+function stoneWallFrom(s: State, rookFrom: Square): StoneWallAction | undefined {
   const rook = pieceAt(s, rookFrom)
   if (!rook || rook.special !== 'sacreficer' || rook.color !== s.turn || has(s, rook, 'frozen')) return
   const rank = rook.color === 'w' ? '1' : '8'
@@ -312,4 +315,15 @@ export function legalStoneWallCastle(actions: Action[], rookFrom: Square, setup?
     from: kingSquare, to: destination, rook: rook.square, stoneWall: true,
   }
   return validStoneWallCastle(s, action) && safe(s, action) ? action : undefined
+}
+
+/** Every legal action for the side to move (moves, abilities and the Dark Rook castle), replaying the game once. */
+export function legalActions(actions: Action[], setup?: Setup): Action[] {
+  if (snapshot(actions, setup).result) return []
+  const { s } = replay(actions, setup)
+  const squares = [...new Set(s.pieces.filter((p) => p.color === s.turn).map((p) => p.square))]
+  return squares.flatMap((sq) => {
+    const wall = stoneWallFrom(s, sq)
+    return [...movesFrom(s, sq), ...abilitiesFrom(s, sq), ...(wall ? [wall] : [])]
+  })
 }

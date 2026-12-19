@@ -1,6 +1,6 @@
 // Renders real pages to HTML in every language: catches missing wiring that types cannot.
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router'
+import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { MoveHistory } from '../components/chess/MoveHistory'
 import { PieceCard } from '../components/ui/PieceCard'
@@ -9,6 +9,8 @@ import { AppLayout } from '../layouts/AppLayout'
 import { updateSettings } from '../lib/settings'
 import { GamePage } from '../pages/GamePage'
 import { HomePage } from '../pages/HomePage'
+import { PuzzlePage } from '../pages/PuzzlePage'
+import { PuzzlesPage } from '../pages/PuzzlesPage'
 import { SettingsPage } from '../pages/SettingsPage'
 import type { Lang } from './langs'
 
@@ -69,5 +71,35 @@ describe('components', () => {
   })
   it('move notation stays left-to-right', () => {
     expect(page('ar', <MoveHistory history={['e4', 'Nf3+']} />)).toContain('<ol dir="ltr"')
+  })
+})
+
+describe('puzzles', () => {
+  const at = (lang: Lang, url: string) => {
+    updateSettings({ language: lang })
+    return renderToStaticMarkup(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes><Route path="/puzzles" element={<PuzzlesPage />} /><Route path="/puzzles/:piece" element={<PuzzlePage />} /></Routes>
+      </MemoryRouter>)
+  }
+  it('lists all ten pieces in each language', () => {
+    expect(at('en', '/puzzles')).toContain('Piece Puzzles')
+    expect(at('fr', '/puzzles')).toContain('Énigmes des pièces')
+    const ar = at('ar', '/puzzles')
+    expect(ar).toContain('ألغاز القطع')
+    expect(ar).toContain('العنقاء')
+    expect(ar.match(/href="\/puzzles\//g)).toHaveLength(10)
+  })
+  it('shows a puzzle with its goal, a left-to-right board and the ability panel', () => {
+    const en = at('en', '/puzzles/dragon?n=1')
+    expect(en).toContain('Checkmate in one. The Dragon moves like a Queen or a Knight.')
+    expect(en).toContain('<div class="board-frame" dir="ltr"')
+    const ar = at('ar', '/puzzles/dragon?n=2')
+    expect(ar).toContain('خذ ملكة الأسود بقفزة حصان من تنينك.')
+    expect(ar).toContain('التنين')
+    expect(at('fr', '/puzzles/phoenix?n=1')).toContain('Capturez la dame avec votre Phénix')
+  })
+  it('shows no puzzle for an unknown piece (the page redirects to the list)', () => {
+    expect(at('en', '/puzzles/nope')).not.toContain('board-frame')
   })
 })

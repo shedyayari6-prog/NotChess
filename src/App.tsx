@@ -20,6 +20,8 @@ const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
 const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage')
 const ShopPage = page(() => import('./pages/ShopPage'), 'ShopPage')
 const StatsPage = page(() => import('./pages/StatsPage'), 'StatsPage')
+const PuzzlesPage = page(() => import('./pages/PuzzlesPage'), 'PuzzlesPage')
+const PuzzlePage = page(() => import('./pages/PuzzlePage'), 'PuzzlePage')
 
 function Account({ children, guarded }: { children: ReactNode; guarded?: boolean }) {
   const { session, loading } = useAuth()
@@ -53,6 +55,8 @@ export function App() {
         <Route path="/pass" element={<Account guarded><NotPawnPassPage /></Account>} />
         <Route path="/leaderboard" element={<Account guarded><LeaderboardPage /></Account>} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/puzzles" element={<PuzzlesPage />} />
+        <Route path="/puzzles/:piece" element={<PuzzlePage />} />
         <Route path="/online" element={<Account guarded><OnlinePage /></Account>} />
         <Route path="/armies" element={<Account guarded><ArmiesPage /></Account>} />
         <Route path="/armies/new" element={<Account guarded><ArmyBuilderPage key="new" /></Account>} />
