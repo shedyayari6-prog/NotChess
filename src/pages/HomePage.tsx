@@ -6,7 +6,7 @@ import { loadProfile, type Profile } from '../services/account'
 
 const online = Boolean(import.meta.env.VITE_MULTIPLAYER_URL)
 // [artwork file, English name]
-const pieces = [['teleporter', 'Teleporter'], ['guardian', 'Guardian'], ['dragon', 'Dragon'], ['phoenix', 'Phoenix'], ['wizard', 'Wizard'], ['ice_mage', 'Ice Mage'], ['Sacrificateur', 'Sacreficer']] as const
+const pieces = [['teleporter', 'Teleporter'], ['guardian', 'Guardian'], ['dragon', 'Dragon'], ['phoenix', 'Phoenix'], ['wizard', 'Wizard'], ['ice_mage', 'Ice Mage'], ['Sacrificateur', 'Dark Rook']] as const
 const TILES = [
   ['/collection', '🃏', 'tile.collection'], ['/armies', '🛡️', 'tile.armies'], ['/arcade', '✨', 'tile.arcade'], ['/play', '♟️', 'tile.play'], ['/settings', '⚙️', 'tile.settings'],
   ['/shop', '🛒', 'tile.shop'], ['/missions', '📜', 'tile.missions'], ['/leaderboard', '🏆', 'tile.leaderboard'],

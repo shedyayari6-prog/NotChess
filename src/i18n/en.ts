@@ -224,7 +224,7 @@ export const en = {
   'event.shadowEscaped': 'Shadow Horse escaped into the shadows. Move it next turn or lose it.',
   'event.bomber': "The Bomber's Deadly Payload removed both pieces.",
   'event.phoenixCaptured': 'Phoenix captured. It may rise again on {square}.',
-  'event.stoneWall': 'The Sacreficer raised a Stone Wall for {rounds} full rounds.',
+  'event.stoneWall': 'The Dark Rook raised a Stone Wall for {rounds} full rounds.',
   'event.phoenixRose': 'Phoenix rose again on {square}.',
   'event.phoenixLost': 'Phoenix is lost: it cannot return to {square}.',
 

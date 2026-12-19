@@ -50,6 +50,6 @@ export function useAbility(s: State, p: Piece, picks: Square[]) {
   })
   if (def.active === 'kingExchange') [p.square, target.square] = [target.square, p.square]
   else if (def.active === 'telekinesis') target.square = picks[1]
-  else if (def.active === 'freeze') add(target, 'frozen', 1)
+  else if (def.active === 'freeze') add(target, 'frozen', def.duration ?? 1)
   if (def.cooldown) add(p, 'cooldown', def.cooldown)
 }

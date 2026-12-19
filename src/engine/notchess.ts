@@ -85,7 +85,8 @@ function execute(s: State, a: Action) {
       && AROUND.some(([x, y]) => offset(g.square, x, y) === victim.square)
       && !inCheck({ ...n, pieces: n.pieces.filter((q) => q !== g) }, g.color))
     const bomberCapture = !guard && victim?.special === 'bomber' && p.type !== 'k'
-    const shadowEscape = !guard && victim?.special === 'shadowHorse' && p.type !== 'k'
+    // While Shadow Escape is cooling down, the horse is captured like any other piece.
+    const shadowEscape = !guard && victim?.special === 'shadowHorse' && p.type !== 'k' && !has(n, victim, 'cooldown')
     n.ep = undefined
     if (guard) {
       n.pieces = n.pieces.filter((q) => q !== guard)
@@ -98,6 +99,7 @@ function execute(s: State, a: Action) {
         if (shadowEscape) {
           victim.hidden = true
           n.effects.push({ id: `shadow-${victim.id}-${n.ply}`, pieceId: victim.id, type: 'shadowEscape', owner: victim.color, created: n.ply, turns: 1, expires: 'turnEnd' })
+          n.effects.push({ id: `cooldown-${victim.id}-${n.ply}`, pieceId: victim.id, type: 'cooldown', owner: victim.color, created: n.ply, turns: PIECES.shadowHorse.cooldown!, expires: 'turnStart' })
           n.events.push('Shadow Horse escaped into the shadows. Move it next turn or lose it.')
         } else if (bomberCapture) {
           captured.push(victim)
@@ -126,7 +128,7 @@ function execute(s: State, a: Action) {
             id: `stone-wall-${p.id}-${n.ply}`, pieceId: p.id, type: 'stoneWall', owner: p.color,
             created: n.ply, turns: 3, expires: 'turnEnd', squares: wallSquares(a.to),
           })
-          n.events.push('The Sacreficer raised a Stone Wall for 3 full rounds.')
+          n.events.push('The Dark Rook raised a Stone Wall for 3 full rounds.')
         }
       }
       if (!bomberCapture) {

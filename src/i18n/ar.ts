@@ -233,7 +233,7 @@ export const ar: Record<Key, Entry> = {
   'event.shadowEscaped': 'هرب حصان الظل إلى الظلال. حرّكه في الدور التالي وإلا فقدته.',
   'event.bomber': 'الحمولة القاتلة للمُفجِّر أزالت القطعتين معًا.',
   'event.phoenixCaptured': 'أُسرت العنقاء. يمكنها أن تنهض من جديد في {square}.',
-  'event.stoneWall': 'أقام المُضحّي جدار حجر لمدة {rounds} جولات كاملة.',
+  'event.stoneWall': 'أقامت القلعة المظلمة جدار حجر لمدة {rounds} جولات كاملة.',
   'event.phoenixRose': 'نهضت العنقاء من جديد في {square}.',
   'event.phoenixLost': 'فُقدت العنقاء: لا يمكنها العودة إلى {square}.',
 

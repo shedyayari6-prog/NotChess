@@ -222,7 +222,7 @@ export const fr: Record<Key, Entry> = {
   'event.shadowEscaped': 'Le Cheval d’ombre s’est échappé dans les ténèbres. Déplacez-le au prochain tour ou perdez-le.',
   'event.bomber': 'La charge mortelle du Bombardier a retiré les deux pièces.',
   'event.phoenixCaptured': 'Le Phénix a été capturé. Il peut renaître en {square}.',
-  'event.stoneWall': 'Le Sacrificateur a dressé un mur de pierre pour {rounds} tours complets.',
+  'event.stoneWall': 'La Tour sombre a dressé un mur de pierre pour {rounds} tours complets.',
   'event.phoenixRose': 'Le Phénix renaît de ses cendres en {square}.',
   'event.phoenixLost': 'Le Phénix est perdu : il ne peut pas revenir en {square}.',
 

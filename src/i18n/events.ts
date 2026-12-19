@@ -8,7 +8,7 @@ export const EVENT_PATTERNS: readonly (readonly [RegExp, Key, readonly string[]]
   [/^Shadow Horse escaped into the shadows\. Move it next turn or lose it\.$/, 'event.shadowEscaped', []],
   [/^The Bomber's Deadly Payload removed both pieces\.$/, 'event.bomber', []],
   [/^Phoenix captured\. It may rise again on (\w+)\.$/, 'event.phoenixCaptured', ['square']],
-  [/^The Sacreficer raised a Stone Wall for (\d+) full rounds\.$/, 'event.stoneWall', ['rounds']],
+  [/^The Dark Rook raised a Stone Wall for (\d+) full rounds\.$/, 'event.stoneWall', ['rounds']],
   [/^Phoenix rose again on (\w+)\.$/, 'event.phoenixRose', ['square']],
   [/^Phoenix is lost: it cannot return to (\w+)\.$/, 'event.phoenixLost', ['square']],
 ]

@@ -18,7 +18,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
     grant usage on schema auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;`)
-  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_economy', '20261211000000_hardening', '20261212000000_competitive', '20261213000000_ranked_experience', '20261214000000_sacreficer', '20261215000000_arcane_machine', '20261216000000_arcane_fragment_price', '20261217000000_bomber', '20261218000000_legendary_horses', '20261219000000_legendary_horse_artwork', '20261220000000_notpawn_pass', '20261221000000_notpawn_pass_themes', '20261222000000_piece_skins', '20261223000000_notpawn_golden_king'])
+  for (const f of ['20261208000000_accounts_collection', '20261209000000_armies', '20261210000000_matches', '20261211000000_economy', '20261211000000_hardening', '20261212000000_competitive', '20261213000000_ranked_experience', '20261214000000_sacreficer', '20261215000000_arcane_machine', '20261216000000_arcane_fragment_price', '20261217000000_bomber', '20261218000000_legendary_horses', '20261219000000_legendary_horse_artwork', '20261220000000_notpawn_pass', '20261221000000_notpawn_pass_themes', '20261222000000_piece_skins', '20261223000000_notpawn_golden_king', '20261224000000_dark_rook'])
     await db.exec(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
   await db.exec(`insert into auth.users values ('${A}', '{"username":"Alice"}'), ('${B}', '{"username":"alice"}')`)
 }, 30_000)
@@ -30,7 +30,8 @@ describe('database', () => {
     expect(await rows(`select id, target_piece, unlock_method from cosmetics where image_url is not null`))
       .toEqual([{ id: 'goldenking', target_piece: 'k', unlock_method: 'pass' }])
   })
-  it('seeds the Sacreficer and creates profiles with starter pieces only', async () => {
+  it('seeds the Dark Rook (renamed from Sacreficer) and creates profiles with starter pieces only', async () => {
+    expect(await rows(`select name from pieces where id = 'sacreficer'`)).toEqual([{ name: 'Dark Rook' }])
     expect((await rows('select * from pieces')).length).toBe(16)
     expect(await rows(`select deployment_class, artwork_url from pieces where id = 'sacreficer'`))
       .toEqual([{ deployment_class: 'rook', artwork_url: '/assets/pieces/special/mvp/Sacrificateur.png' }])
@@ -103,11 +104,11 @@ describe('armies', () => {
   it('rejects pieces the player does not own', async () => {
     await expect(save(B, army([3, 'dragon']))).rejects.toThrow('do not own')
   })
-  it('accepts Sacreficer only in a rook slot when owned', async () => {
+  it('accepts the Dark Rook only in a rook slot when owned', async () => {
     const slots = army([0, 'sacreficer'])
     expect(validateArmy(slots, new Set(['sacreficer']))).toEqual([])
     expect((await save(A, slots)).id).toBeTruthy()
-    expect(validateArmy(army([1, 'sacreficer']), new Set(['sacreficer']))).toContain('Sacreficer does not fit slot 2')
+    expect(validateArmy(army([1, 'sacreficer']), new Set(['sacreficer']))).toContain('Dark Rook does not fit slot 2')
   })
   it('accepts The Bomber only in a pawn slot when owned', async () => {
     const slots = army([8, 'bomber'])

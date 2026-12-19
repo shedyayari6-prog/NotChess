@@ -105,12 +105,19 @@ describe('Wizard', () => {
 
 describe('Ice Mage', () => {
   const g = set('4k3/8/8/8/8/4r3/8/2B3K1 w', { c1: 'iceMage' })
-  it('freezes for one turn; the target stays capturable', () => {
+  it('freezes for two turns; the target stays capturable', () => {
     expect(options(g, 'c1')).toEqual(['e3'])
+    expect(run(g, 'c1:e3').effects.find((e) => e.type === 'frozen')?.turns).toBe(2)
     expect(legalMoves(acts('c1:e3'), 'e3', g)).toEqual([])
     expect(legalMoves(acts('c1:e3 e8d8'), 'g1', g).length).toBeGreaterThan(0)
-    expect(run(g, 'c1:e3 e8d8').effects.map((e) => e.type)).toEqual(['cooldown'])
     expect(at(g, 'e3', 'c1:e3 e8d8 c1e3')?.type).toBe('b')
+  })
+  it('keeps the target frozen for its first two turns, then releases it', () => {
+    const turn1 = 'c1:e3', turn2 = 'c1:e3 e8d8 g1g2', turn3 = 'c1:e3 e8d8 g1g2 d8e8 g2g1'
+    expect(legalMoves(acts(turn1), 'e3', g)).toEqual([])
+    expect(legalMoves(acts(turn2), 'e3', g)).toEqual([])
+    expect(legalMoves(acts(turn3), 'e3', g).length).toBeGreaterThan(0)
+    expect(run(g, turn3).effects.map((e) => e.type)).toEqual(['cooldown'])
   })
   it('respects King, path and range limits', () => {
     for (const fen of ['8/8/8/8/8/4k3/8/2B3K1', '4k3/8/8/8/8/4r3/3P4/2B3K1', '4k3/8/8/6r1/8/8/8/2B3K1'])
@@ -124,7 +131,7 @@ describe('Ice Mage', () => {
   })
 })
 
-describe('Sacreficer Stone Wall', () => {
+describe('Dark Rook Stone Wall', () => {
   const g: Setup = { fen: '4k3/8/8/8/1n6/8/3Q4/R3K2R w KQ - 0 1', specials: { a1: 'sacreficer' } }
 
   it('offers the ability only for a legal castle with this rook and a clear sanctuary', () => {
@@ -222,7 +229,7 @@ describe('Shadow Horse', () => {
     const captured = run(g, 'a4e4')
     const shadow = captured.pieces.find((p) => p.special === 'shadowHorse')
     expect([shadow?.square, shadow?.hidden, captured.pieces.find((p) => p.type === 'r')?.square]).toEqual(['e4', true, 'e4'])
-    expect(captured.effects.map((e) => e.type)).toEqual(['shadowEscape'])
+    expect(captured.effects.map((e) => e.type)).toEqual(['shadowEscape', 'cooldown'])
     expect(captured.captured.b).toEqual([])
     expect(captured.lastMove).toMatchObject({ captured: 'n' })
     expect(legalMoves(acts('a4e4'), 'e4', g).map((m) => m.to)).toContain('f6')
@@ -230,7 +237,27 @@ describe('Shadow Horse', () => {
     const escaped = run(g, 'a4e4 e4f6')
     expect(escaped.pieces.find((p) => p.special === 'shadowHorse')).toMatchObject({ square: 'f6', hidden: false })
     expect(escaped.pieces.find((p) => p.type === 'r' && p.color === 'b')?.square).toBe('e4')
-    expect(escaped.effects).toEqual([])
+    expect(escaped.effects.map((e) => e.type)).toEqual(['cooldown'])
+  })
+
+  it('has a 3-turn cooldown on Shadow Escape, counted in its owner turns', () => {
+    expect(PIECES.shadowHorse.cooldown).toBe(3)
+    // Ready again at the owner's 3rd following turn start (same rule as every other cooldown).
+    expect([cooldown(g, 'a4e4'), cooldown(g, 'a4e4 e4f6 e8d8'), cooldown(g, 'a4e4 e4f6 e8d8 f6g4 d8e8')]).toEqual([2, 1, 0])
+  })
+
+  it('is captured normally while Shadow Escape is cooling down', () => {
+    const trap = set('4kr2/8/8/8/r3N3/8/8/7K b', { e4: 'shadowHorse' })
+    // Escapes once (and gives check), but the second capture kills it.
+    const second = run(trap, 'a4e4 e4f6 f8f6')
+    expect(second.pieces.some((p) => p.special === 'shadowHorse')).toBe(false)
+    expect(second.captured.w).toContain('n')
+    expect(second.effects.some((e) => e.type === 'shadowEscape')).toBe(false)
+    // A capture on the horse's last cooling-down turn still kills it...
+    expect(run(g, 'a4e4 e4f6 e8d8 f6g4 e4g4').pieces.some((p) => p.special === 'shadowHorse')).toBe(false)
+    // ...but once the cooldown is over it can escape again.
+    const again = run(g, 'a4e4 e4f6 e8d8 f6g4 d8e8 h1g1 e4g4')
+    expect(again.pieces.find((p) => p.special === 'shadowHorse')).toMatchObject({ square: 'g4', hidden: true })
   })
 
   it('is eliminated if its owner makes another move, and a King capture does not activate it', () => {
