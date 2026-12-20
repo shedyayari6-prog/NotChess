@@ -249,3 +249,22 @@ describe('four players', () => {
     expect(s.result).toEqual({ winner: 'g', reason: 'last player standing' })
   })
 })
+
+describe('the no-progress draw', () => {
+  const pieces = [
+    { color: 'r', type: 'k', square: 'g1' }, { color: 'r', type: 'r', square: 'e1' },
+    { color: 'b', type: 'k', square: 'a8' }, { color: 'b', type: 'r', square: 'a6' },
+    { color: 'y', type: 'k', square: 'g14' }, { color: 'y', type: 'r', square: 'e14' },
+  ] as const
+  const setup = { pieces: [...pieces] }
+  const shuffle = [['e1', 'f1'], ['a6', 'a5'], ['e14', 'f14'], ['f1', 'e1'], ['a5', 'a6'], ['f14', 'e14']].map(([from, to]) => ({ from, to }))
+
+  it('does not end the game the moment a player leaves, even if many quiet moves were played', () => {
+    // 108 quiet plies: more than the limit for two players (100), less than the limit for three (150).
+    const quiet = Array.from({ length: 18 }, () => shuffle).flat()
+    expect(snapshot(quiet, setup).result).toBeUndefined()
+    const after = snapshot([...quiet, { resign: true }], setup)
+    expect(after.active).toEqual(['b', 'y'])
+    expect(after.result).toBeUndefined()
+  })
+})

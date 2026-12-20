@@ -170,6 +170,22 @@ describe('rooms for 3 or 4 players', () => {
     extra.send({ t: 'mp.create', size: 3, classic: true }); await extra.error('already_active')
   })
 
+  it('forgets a finished room once everyone in it has gone, but not while someone is still looking at the result', async () => {
+    const { clients, views } = await fillRoom(3)
+    byTurn(clients, views, 'b').send({ t: 'mp.resign' })
+    byTurn(clients, views, 'y').send({ t: 'mp.resign' })
+    await clients[0].state((r) => r.phase === 'over')
+    const rooms = async () => ((await (await fetch(`http://localhost:${port}/health`)).json()) as any).rooms
+    clients[1].ws.terminate(); clients[2].ws.terminate()
+    await new Promise((r) => setTimeout(r, 100))
+    clock += 60_000; await hub.tick()
+    expect(await rooms()).toBe(1) // the winner is still on the result screen
+    clients[0].ws.terminate()
+    await new Promise((r) => setTimeout(r, 100))
+    clock += 11_000; await hub.tick() // past the grace period
+    expect(await rooms()).toBe(0)
+  })
+
   it('closes unfilled rooms after a while and reports rooms in /health', async () => {
     const a = await Client.connect(U[0])
     a.send({ t: 'mp.create', size: 3, classic: true }); await a.state()

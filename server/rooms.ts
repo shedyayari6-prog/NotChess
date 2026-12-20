@@ -195,6 +195,11 @@ export function createRooms(deps: RoomsDeps) {
       const t = deps.now()
       for (const r of [...rooms.values()]) {
         if (r.phase === 'lobby') { if (t - r.created >= lobbyMs) dissolve(r, 'expired'); continue }
+        if (r.phase === 'over') { // a finished room is kept while someone is still looking at the result
+          const here = r.members.filter((m) => userRoom.get(m.id) === r.code)
+          if (here.every((m) => m.offlineAt !== undefined && t - m.offlineAt >= deps.graceMs)) dissolve(r, 'expired')
+          continue
+        }
         if (r.phase !== 'playing') continue
         const gone = r.members.filter((m) => m.offlineAt !== undefined && t - m.offlineAt >= deps.graceMs && r.snap!.active.includes(r.colors.get(m.id)!))
           .sort((a, b) => a.offlineAt! - b.offlineAt!)[0]

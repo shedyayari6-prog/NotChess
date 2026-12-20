@@ -19,9 +19,11 @@ const OnlinePage = page(() => import('./pages/OnlinePage'), 'OnlinePage')
 const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
 const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage')
 const ShopPage = page(() => import('./pages/ShopPage'), 'ShopPage')
-const ThreePlayerPage = page(() => import('./pages/ThreePlayerPage'), 'ThreePlayerPage')
 const MultiplayerRoomPage = page(() => import('./pages/MultiplayerRoomPage'), 'MultiplayerRoomPage')
 const StatsPage = page(() => import('./pages/StatsPage'), 'StatsPage')
+const ThreePlayerPage = page(() => import('./pages/ThreePlayerPage'), 'ThreePlayerPage')
+const PuzzlesPage = page(() => import('./pages/PuzzlesPage'), 'PuzzlesPage')
+const PuzzlePage = page(() => import('./pages/PuzzlePage'), 'PuzzlePage')
 
 function Account({ children, guarded }: { children: ReactNode; guarded?: boolean }) {
   const { session, loading } = useAuth()
@@ -42,8 +44,6 @@ export function App() {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/play" element={null} />
-        <Route path="/rooms" element={<Account guarded><MultiplayerRoomPage /></Account>} />
-        <Route path="/three" element={<ThreePlayerPage />} />
         <Route path="/login" element={<Account><AuthPage key="login" mode="login" /></Account>} />
         <Route path="/register" element={<Account><AuthPage key="register" mode="register" /></Account>} />
         <Route path="/forgot-password" element={<Account><AuthPage key="forgot" mode="forgot" /></Account>} />
@@ -57,6 +57,10 @@ export function App() {
         <Route path="/pass" element={<Account guarded><NotPawnPassPage /></Account>} />
         <Route path="/leaderboard" element={<Account guarded><LeaderboardPage /></Account>} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/rooms" element={<Account guarded><MultiplayerRoomPage /></Account>} />
+        <Route path="/three" element={<ThreePlayerPage />} />
+        <Route path="/puzzles" element={<PuzzlesPage />} />
+        <Route path="/puzzles/:piece" element={<PuzzlePage />} />
         <Route path="/online" element={<Account guarded><OnlinePage /></Account>} />
         <Route path="/armies" element={<Account guarded><ArmiesPage /></Account>} />
         <Route path="/armies/new" element={<Account guarded><ArmyBuilderPage key="new" /></Account>} />

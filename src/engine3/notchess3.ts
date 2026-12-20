@@ -80,6 +80,9 @@ function eliminate(s: State, c: Player, reason: OutReason) {
   s.effects = s.effects.filter((e) => e.owner !== c)
   s.castling = s.castling.filter((r) => r[0] !== c)
   s.active = s.active.filter((a) => a !== c)
+  // Someone leaving is progress. Without this, the no-progress limit (50 plies per player still in) would drop
+  // below the quiet plies already played and end the game as a draw the moment a player is out.
+  s.half = 0
   const gone: Elimination = { color: c, reason }
   s.out.push(gone)
   s.justOut.push(gone)
