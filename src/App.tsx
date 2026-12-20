@@ -20,6 +20,7 @@ const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
 const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage')
 const ShopPage = page(() => import('./pages/ShopPage'), 'ShopPage')
 const StatsPage = page(() => import('./pages/StatsPage'), 'StatsPage')
+const ThreePlayerPage = page(() => import('./pages/ThreePlayerPage'), 'ThreePlayerPage')
 const PuzzlesPage = page(() => import('./pages/PuzzlesPage'), 'PuzzlesPage')
 const PuzzlePage = page(() => import('./pages/PuzzlePage'), 'PuzzlePage')
 
@@ -55,6 +56,7 @@ export function App() {
         <Route path="/pass" element={<Account guarded><NotPawnPassPage /></Account>} />
         <Route path="/leaderboard" element={<Account guarded><LeaderboardPage /></Account>} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/three" element={<ThreePlayerPage />} />
         <Route path="/puzzles" element={<PuzzlesPage />} />
         <Route path="/puzzles/:piece" element={<PuzzlePage />} />
         <Route path="/online" element={<Account guarded><OnlinePage /></Account>} />

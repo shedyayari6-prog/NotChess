@@ -461,3 +461,15 @@ a.tile:hover { transform: translateY(-3px); }
   .arcane-option::before, .arcane-reward-reveal::before, .arcane-reward-reveal::after { animation: none !important; }
   .arcane-wheel--spinning { animation: arcane-spin-reduced .4s both !important; }
 }
+/* 3-player mode: a special piece lights its square in its owner's colour. */
+.sq-glow-r { --glow: #ef4444; }
+.sq-glow-b { --glow: #3b82f6; }
+.sq-glow-y { --glow: #facc15; }
+.sq-glow {
+  background: radial-gradient(circle, color-mix(in srgb, var(--glow) 85%, white 0%), color-mix(in srgb, var(--glow) 45%, #1c1427) 90%);
+  box-shadow: inset 0 0 0 2px var(--glow), inset 0 0 14px var(--glow);
+  animation: special-glow 1.8s ease-in-out infinite;
+}
+@keyframes special-glow { 50% { box-shadow: inset 0 0 0 2px var(--glow), inset 0 0 24px var(--glow), 0 0 10px var(--glow); } }
+.sq-last3 { outline: 3px solid #fde047; outline-offset: -3px; }
+@media (prefers-reduced-motion: reduce) { .sq-glow { animation: none; } }

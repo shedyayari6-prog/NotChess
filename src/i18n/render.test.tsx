@@ -12,6 +12,7 @@ import { HomePage } from '../pages/HomePage'
 import { PuzzlePage } from '../pages/PuzzlePage'
 import { PuzzlesPage } from '../pages/PuzzlesPage'
 import { SettingsPage } from '../pages/SettingsPage'
+import { ThreePlayerPage } from '../pages/ThreePlayerPage'
 import type { Lang } from './langs'
 
 const root = { dataset: {} as Record<string, string>, lang: '', dir: '' }
@@ -101,5 +102,21 @@ describe('puzzles', () => {
   })
   it('shows no puzzle for an unknown piece (the page redirects to the list)', () => {
     expect(at('en', '/puzzles/nope')).not.toContain('board-frame')
+  })
+})
+
+describe('three-player mode', () => {
+  it('shows the cross board, three players and the rules in every language', () => {
+    const en = page('en', <ThreePlayerPage />)
+    expect(en).toContain('3-Player Clash')
+    expect(en).toContain('<div class="board-frame" dir="ltr"')
+    expect(en).toContain('Red')
+    expect(en).toContain('Blue')
+    expect(en).toContain('Yellow')
+    expect(page('fr', <ThreePlayerPage />)).toContain('Duel à trois')
+    expect(page('ar', <ThreePlayerPage />)).toContain('مواجهة ثلاثية')
+  })
+  it('is linked from the home page', () => {
+    expect(page('en', <HomePage />)).toContain('href="/three"')
   })
 })

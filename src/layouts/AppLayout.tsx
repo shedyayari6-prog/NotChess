@@ -7,7 +7,7 @@ import { useI18n } from '../i18n'
 
 const SCENES: [string, string][] = [
   ['/arcade', 'shop'], ['/shop', 'shop'], ['/collection', 'collection'], ['/armies', 'army_builder'], ['/online', 'matchmaking'],
-  ['/play', 'matchmaking'], ['/pass', 'main_menu'], ['/profile', 'profile'], ['/', 'main_menu'],
+  ['/play', 'matchmaking'], ['/three', 'matchmaking'], ['/pass', 'main_menu'], ['/profile', 'profile'], ['/', 'main_menu'],
 ]
 const TABS = [['/', '🏰', 'nav.home'], ['/online', '⚔️', 'nav.battle'], ['/collection', '🃏', 'nav.cards'], ['/arcade', '✨', 'nav.arcade'], ['/pass', '♟️', 'nav.pass'], ['/armies', '🛡️', 'nav.armies']] as const
 

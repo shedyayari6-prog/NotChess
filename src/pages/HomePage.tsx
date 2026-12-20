@@ -42,6 +42,7 @@ export function HomePage() {
         <div className="grid w-full max-w-sm grid-cols-2 gap-3">
           <Link to={play} className="btn-game text-center">{t('mode.casual')}</Link>
           <Link to={play} className="btn-game text-center">{t('mode.ranked')}</Link>
+          <Link to="/three" className="btn-game col-span-2 text-center">🔺 {t('home.threePlayer')}</Link>
         </div>
       </section>
 
