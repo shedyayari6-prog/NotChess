@@ -29,7 +29,8 @@ const toBoard = (vc: number, vr: number, k: number): [number, number] => {
 }
 /** Whose side of the board a square is on (the 3×8 block in front of each army); undefined in the middle. */
 const zoneOf = (x: number, y: number): Player | undefined =>
-  x >= 3 && x <= 10 && y < 3 ? 'r' : x < 3 && y >= 3 && y <= 10 ? 'b' : x >= 3 && x <= 10 && y > 10 ? 'y' : undefined
+  x >= 3 && x <= 10 && y < 3 ? 'r' : x < 3 && y >= 3 && y <= 10 ? 'b' : x >= 3 && x <= 10 && y > 10 ? 'y'
+    : x > 10 && y >= 3 && y <= 10 ? 'g' : undefined
 
 export function Board3({ game, rotation, onSelect, onDrop }: Props) {
   const settings = useSettings()

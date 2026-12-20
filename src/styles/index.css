@@ -465,6 +465,7 @@ a.tile:hover { transform: translateY(-3px); }
 .sq-glow-r { --glow: #ef4444; }
 .sq-glow-b { --glow: #3b82f6; }
 .sq-glow-y { --glow: #facc15; }
+.sq-glow-g { --glow: #22c55e; }
 .sq-glow {
   background: radial-gradient(circle, color-mix(in srgb, var(--glow) 85%, white 0%), color-mix(in srgb, var(--glow) 45%, #1c1427) 90%);
   box-shadow: inset 0 0 0 2px var(--glow), inset 0 0 14px var(--glow);

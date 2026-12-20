@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ClientMessage, MatchView, ServerMessage } from '../online/protocol'
+import type { ClientMessage, MatchView, RoomView, ServerMessage } from '../online/protocol'
 
 export const MULTIPLAYER_URL = import.meta.env.VITE_MULTIPLAYER_URL
 
@@ -34,6 +34,13 @@ function isMatchView(value: unknown): value is MatchView {
       && (visual.palette === null || isRecord(visual.palette))))
 }
 
+function isRoomView(value: unknown): value is RoomView {
+  return isRecord(value) && typeof value.code === 'string' && (value.size === 3 || value.size === 4)
+    && (value.phase === 'lobby' || value.phase === 'playing' || value.phase === 'over')
+    && isRecord(value.setup) && Array.isArray(value.actions) && Array.isArray(value.seats)
+    && value.seats.every((s) => isRecord(s) && typeof s.name === 'string' && typeof s.online === 'boolean')
+}
+
 function parseServerMessage(value: unknown): ServerMessage | undefined {
   if (typeof value !== 'string') return undefined
   try {
@@ -48,6 +55,10 @@ function parseServerMessage(value: unknown): ServerMessage | undefined {
         return typeof message.code === 'string' ? message as ServerMessage : undefined
       case 'state':
         return isMatchView(message.match) ? message as ServerMessage : undefined
+      case 'mp.state':
+        return isRoomView(message.room) ? message as ServerMessage : undefined
+      case 'mp.closed':
+        return typeof message.reason === 'string' ? message as ServerMessage : undefined
       case 'error':
         return typeof message.code === 'string' && typeof message.message === 'string'
           ? message as ServerMessage
@@ -64,6 +75,8 @@ export function useOnline(getToken: () => string | undefined) {
   const [status, setStatus] = useState<'connecting' | 'open' | 'closed'>('closed')
   const [match, setMatch] = useState<MatchView>()
   const [room, setRoom] = useState<string>()
+  const [multi, setMulti] = useState<RoomView>()
+  const [closed, setClosed] = useState<string>()
   const [queued, setQueued] = useState(false)
   const [error, setError] = useState('')
   const socket = useRef<WebSocket | undefined>(undefined)
@@ -178,6 +191,17 @@ export function useOnline(getToken: () => string | undefined) {
           setQueued(false)
           setRoom(undefined)
           setError('')
+        } else if (m.t === 'mp.state') {
+          if (authTimer !== undefined) window.clearTimeout(authTimer)
+          authTimer = undefined
+          authenticated.current = true
+          setStatus('open')
+          setMulti(m.room)
+          setClosed(undefined)
+          setError('')
+        } else if (m.t === 'mp.closed') {
+          setMulti(undefined)
+          setClosed(m.reason)
         } else if (m.t === 'queued') {
           setQueued(true)
           setError('')
@@ -237,5 +261,6 @@ export function useOnline(getToken: () => string | undefined) {
     }
   }, [])
   const leave = useCallback(() => setMatch(undefined), [])
-  return { status, match, room, queued, error, send, leave }
+  const clearClosed = useCallback(() => setClosed(undefined), [])
+  return { status, match, room, queued, error, send, leave, multi, closed, clearClosed }
 }

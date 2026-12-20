@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { armiesToSetup3, slotSquare3 } from './armies3'
-import { ALL_SQUARES, PLAYERS, rankOf } from './geometry'
+import { ALL_SQUARES, PLAYERS, THREE_PLAYERS, rankOf } from './geometry'
 import { legalAbilities, legalMoves, legalStoneWallCastle, snapshot } from './notchess3'
 import type { Action, Piece, PieceSpec, Player, Setup } from './types'
 
@@ -20,7 +20,7 @@ describe('board and armies', () => {
   })
   it('places three identical armies of 16, rotated about the centre', () => {
     const s = snapshot([])
-    for (const c of PLAYERS) expect(s.pieces.filter((p) => p.color === c)).toHaveLength(16)
+    for (const c of THREE_PLAYERS) expect(s.pieces.filter((p) => p.color === c)).toHaveLength(16)
     expect(at(s.pieces, 'h1')).toMatchObject({ color: 'r', type: 'k' })
     expect(at(s.pieces, 'g1')).toMatchObject({ color: 'r', type: 'q' })
     expect(at(s.pieces, 'a7')).toMatchObject({ color: 'b', type: 'k' })
@@ -32,7 +32,7 @@ describe('board and armies', () => {
     for (const p of s.pieces) expect(rankOf(p.color, p.square)).toBe(p.type === 'p' ? 1 : 0)
   })
   it('gives every player 20 opening moves', () => {
-    for (const turn of PLAYERS) expect(movesOf([], { turn })).toHaveLength(20)
+    for (const turn of THREE_PLAYERS) expect(movesOf([], { turn })).toHaveLength(20)
   })
   it('keeps the turn order red, blue, yellow', () => {
     const a: Action[] = [{ from: 'e2', to: 'e3' }, { from: 'b5', to: 'c5' }, { from: 'e13', to: 'e12' }]
@@ -55,6 +55,7 @@ describe('board and armies', () => {
     const army = ['rook', 'knight', 'iceMage', 'queen', 'king', 'bishop', 'knight', 'rook', ...Array<string>(8).fill('pawn')]
     const setup = armiesToSetup3({ r: army, b: army, y: army })
     expect(setup.specials).toEqual({ f1: 'iceMage', a9: 'iceMage', i14: 'iceMage' })
+    expect(armiesToSetup3({ g: army }, ['r', 'b', 'y', 'g']).specials).toEqual({ n6: 'iceMage' })
   })
 })
 
@@ -209,4 +210,42 @@ describe('whole games', () => {
     expect(snapshot([...actions], { ...demo }).history).toEqual(end.history)
     console.log('random game:', actions.length, 'actions,', Date.now() - started, 'ms, out:', JSON.stringify(end.out))
   }, 120000)
+})
+
+describe('four players', () => {
+  const four = { players: ['r', 'b', 'y', 'g'] as Player[] }
+  it('adds a green army on the right, rotated like the others', () => {
+    const s = snapshot([], four)
+    expect(s.pieces).toHaveLength(64)
+    expect(s.seats).toEqual(['r', 'b', 'y', 'g'])
+    expect(at(s.pieces, 'n8')).toMatchObject({ color: 'g', type: 'k' })
+    expect(at(s.pieces, 'n7')).toMatchObject({ color: 'g', type: 'q' })
+    expect(at(s.pieces, 'm4')).toMatchObject({ color: 'g', type: 'p' })
+    for (const p of s.pieces) expect(rankOf(p.color, p.square)).toBe(p.type === 'p' ? 1 : 0)
+    expect(movesOf([], { ...four, turn: 'g' })).toHaveLength(20)
+  })
+  it('plays in the order red, blue, yellow, green and skips eliminated players', () => {
+    const a: Action[] = [{ from: 'e2', to: 'e3' }, { from: 'b5', to: 'c5' }, { from: 'e13', to: 'e12' }, { from: 'm5', to: 'l5' }]
+    expect(snapshot(a, four).history.map((h) => h.color)).toEqual(['r', 'b', 'y', 'g'])
+    expect(snapshot(a, four).turn).toBe('r')
+    const s = snapshot([{ from: 'e2', to: 'e3' }, { resign: true }], four) // blue resigns on its own turn
+    expect(s.active).toEqual(['r', 'y', 'g'])
+    expect(s.turn).toBe('y')
+    const t = snapshot([{ resign: true, player: 'g' }], four) // green resigns out of turn; red is still to move
+    expect(t.active).toEqual(['r', 'b', 'y'])
+    expect(t.turn).toBe('r')
+    expect(t.out).toEqual([{ color: 'g', reason: 'resignation' }])
+    expect(t.pieces.some((p) => p.color === 'g')).toBe(false)
+    expect(() => snapshot([{ resign: true, player: 'g' }, { resign: true, player: 'g' }], four)).toThrow()
+  })
+  it('green pawns move left and promote on file d, and green castles towards its own right', () => {
+    const pieces = [K('r', 'h1'), K('b', 'a7'), K('y', 'g14'), K('g', 'n8'), P('g', 'p', 'e9'), P('g', 'r', 'n11')]
+    expect(legalMoves([], 'e9', { pieces, turn: 'g' }).map((m) => m.promotion).sort()).toEqual(['b', 'n', 'q', 'r'])
+    const castle = legalMoves([], 'n8', { pieces: [...pieces.filter((p) => p.square !== 'n11'), P('g', 'r', 'n11')], turn: 'g' }).map((m) => m.to)
+    expect(castle).toContain('n10')
+  })
+  it('last player standing among four wins', () => {
+    const s = snapshot([{ resign: true }, { resign: true }, { resign: true }], four)
+    expect(s.result).toEqual({ winner: 'g', reason: 'last player standing' })
+  })
 })

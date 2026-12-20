@@ -2,13 +2,13 @@
 import type { Kind, PieceType, Promotion } from '../engine/types'
 
 export type { Kind, PieceType, Promotion }
-export type Player = 'r' | 'b' | 'y' // red (bottom), blue (left), yellow (top). Turn order: r, b, y.
+export type Player = 'r' | 'b' | 'y' | 'g' // red (bottom), blue (left), yellow (top), green (right). Turn order: r, b, y, g.
 export type Square = string // 'a1'..'n14'
 export interface Piece { id: string; type: PieceType; color: Player; square: Square; special?: Kind; home?: Square; reborn?: boolean; hidden?: boolean }
 export interface Move { from: Square; to: Square; promotion?: Promotion; picks?: undefined }
 export interface Ability { from: Square; picks: Square[] }
 export interface StoneWallAction extends Move { rook: Square; stoneWall: true }
-export interface ResignAction { resign: true }
+export interface ResignAction { resign: true; player?: Player } // player defaults to the side to move
 export type Action = Move | Ability | StoneWallAction | ResignAction
 export interface Effect {
   id: string; pieceId: string; type: 'cooldown' | 'frozen' | 'resurrect' | 'shadowEscape' | 'iceTrail' | 'stoneWall'; owner: Player
@@ -20,6 +20,8 @@ export interface Setup {
   specials?: Record<Square, Kind>
   /** Replaces the three standard armies (tests, scenarios). */
   pieces?: PieceSpec[]
+  /** Seats in play. Default: red, blue and yellow (three players). Add 'g' for four. */
+  players?: Player[]
   turn?: Player
   castling?: string[] // e.g. ['rK', 'rQ']
 }
@@ -33,6 +35,7 @@ export interface HistoryItem { color: Player; text: string }
 export interface Snapshot {
   pieces: Piece[]
   turn: Player
+  seats: Player[] // everyone who started the game, in turn order
   active: Player[]
   out: Elimination[]
   justOut: Elimination[] // eliminated by the latest action

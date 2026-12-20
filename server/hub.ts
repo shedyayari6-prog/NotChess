@@ -5,8 +5,9 @@ import { WebSocketServer, type WebSocket } from 'ws'
 import { armiesToSetup, classicArmy } from '../src/army/rules'
 import { snapshot } from '../src/engine/notchess'
 import type { Action, Color, Result, Snapshot } from '../src/engine/types'
-import { TIME_CONTROLS, type ClientMessage, type MatchView, type ServerMessage, type TimeControl } from '../src/online/protocol'
+import { TIME_CONTROLS, type ClientMessage, type MatchView, type MultiClientMessage, type ServerMessage, type TimeControl } from '../src/online/protocol'
 import type { Db } from './db'
+import { createRooms, RoomErr } from './rooms'
 import { createMatch, displayName, finishMatch, loadActive, loadPlayerVisuals, loadValidArmy, reconcileRanked, saveMove, type Match } from './store'
 
 export interface Deps {
@@ -19,6 +20,8 @@ export interface Deps {
   noTimers?: boolean        // tests drive tick() themselves
   authTimeoutMs?: number    // sockets that never authenticate are closed
   maxPerSecond?: number     // per-socket message budget
+  roomTurnMs?: number       // 3–4 player rooms: time to move before a player is out (default 2 minutes)
+  lobbyMs?: number          // 3–4 player rooms: an unfilled room closes after this long
 }
 interface Conn { ws: WebSocket; userId?: string; alive: boolean; hits: number; windowStart: number }
 interface Entry { id: string; conn: Conn; army: string[]; classic: boolean; tc: TimeControl; key: string }
@@ -48,6 +51,15 @@ export function createHub(deps: Deps) {
   const busy = new Set<string>() // users who are validating, queued or hosting a room
   const locks = new Map<string, Promise<unknown>>()
   let ready = false, closed = false
+
+  const multi = createRooms({
+    send: (userId, msg) => conns.get(userId)?.forEach((c) => send(c.ws, msg)),
+    name: (userId) => displayName(db, userId),
+    army: async (userId, classic, armyId) => classic ? classicArmy() : loadValidArmy(db, userId, String(armyId)),
+    isBusy: (userId) => busy.has(userId) || playerMatch.has(userId) || queue.has(userId),
+    now, random: rnd, turnMs: deps.roomTurnMs ?? 120_000, graceMs: grace, lobbyMs: deps.lobbyMs,
+  })
+  const isMulti = (m: ClientMessage): m is MultiClientMessage => m.t.startsWith('mp.')
 
   const send = (ws: WebSocket, msg: ServerMessage) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg))
   const isOnline = (id: string) => (conns.get(id)?.size ?? 0) > 0
@@ -113,7 +125,7 @@ export function createHub(deps: Deps) {
   async function lobbyEntry(c: Conn, classic: boolean, tc: TimeControl, armyId: string | undefined): Promise<Entry> {
     const id = c.userId!
     if (!(tc in TIME_CONTROLS)) throw new Err('bad_request', 'Unknown time control')
-    if (busy.has(id) || playerMatch.has(id)) throw new Err('already_active', 'Finish or cancel your current match or queue first')
+    if (busy.has(id) || playerMatch.has(id) || multi.has(id)) throw new Err('already_active', 'Finish or cancel your current match or queue first')
     busy.add(id)
     try {
       const army = classic ? classicArmy() : await loadValidArmy(db, id, String(armyId)).catch((e: Error) => { throw new Err('army_invalid', e.message) })
@@ -140,11 +152,13 @@ export function createHub(deps: Deps) {
       send(c.ws, { t: 'ready' })
       const m = matches.get(playerMatch.get(user.id) ?? '')
       if (m) { delete m.offline[colorOf(m, user.id)]; push(m) }
+      multi.reconnect(user.id)
       return
     }
     const id = c.userId
     if (!id) throw new Err('unauthenticated', 'Authenticate first')
 
+    if (isMulti(msg)) return multi.handle(id, msg)
     if (msg.t === 'queue') {
       if (msg.mode !== 'casual' && msg.mode !== 'ranked') throw new Err('bad_request', 'Unknown mode')
       const me = await lobbyEntry(c, !!msg.classic, msg.tc, msg.armyId)
@@ -209,6 +223,7 @@ export function createHub(deps: Deps) {
 
   /** Flags and abandonment. Called by a timer; tests call it directly. */
   async function tick() {
+    await Promise.resolve(multi.tick()).catch(console.error)
     for (const id of [...matches.keys()]) await lock(id, async () => {
       const m = matches.get(id)
       if (!m || m.result) return
@@ -230,12 +245,13 @@ export function createHub(deps: Deps) {
     set?.delete(c)
     if (set?.size) return
     conns.delete(id)
+    multi.disconnect(id)
     const m = matches.get(playerMatch.get(id) ?? '')
     if (m) { m.offline[colorOf(m, id)] = now(); push(m) }
   }
 
   const http = createServer((req, res) => {
-    if (req.url === '/health') { res.writeHead(ready ? 200 : 503, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: ready, matches: matches.size, queued: queue.size })) }
+    if (req.url === '/health') { res.writeHead(ready ? 200 : 503, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: ready, matches: matches.size, queued: queue.size, rooms: multi.count() })) }
     else { res.writeHead(404); res.end() }
   })
   const wss = new WebSocketServer({
@@ -256,8 +272,9 @@ export function createHub(deps: Deps) {
       try { msg = JSON.parse(String(raw)) } catch { return send(ws, { t: 'error', code: 'bad_request', message: 'Invalid JSON' }) }
       if (!msg || typeof msg !== 'object' || typeof msg.t !== 'string') return send(ws, { t: 'error', code: 'bad_request', message: 'Invalid message' })
       handle(c, msg).catch((e) => {
-        if (!(e instanceof Err)) console.error(e)
-        send(ws, { t: 'error', code: e instanceof Err ? e.code : 'server', message: e instanceof Err ? e.message : 'Something went wrong' })
+        const known = e instanceof Err || e instanceof RoomErr
+        if (!known) console.error(e)
+        send(ws, { t: 'error', code: known ? e.code : 'server', message: known ? e.message : 'Something went wrong' })
       })
     })
   })

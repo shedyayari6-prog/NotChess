@@ -8,7 +8,7 @@
 //  - No en passant. Pawns promote on their 11th rank.
 import { abilityTargets, useAbility } from './abilities'
 import { AROUND, attackedBy, frozenSquare, has, inCheck, moverAt, pieceAt, reach, stoneWallBlocks, type State } from './board'
-import { PLAYERS, PROMOTION_RANK, homeSquare, nextPlayer, offset, rankOf } from './geometry'
+import { PLAYERS, PROMOTION_RANK, THREE_PLAYERS, homeSquare, nextPlayer, offset, rankOf } from './geometry'
 import { PIECES } from '../engine/pieces'
 import type {
   Action, Elimination, HistoryItem, Move, OutReason, Piece, PieceType, Player, Promotion, Result, Setup, Snapshot, Square, StoneWallAction,
@@ -22,15 +22,15 @@ function create(setup: Setup = {}): State {
   const { specials = {} } = setup
   const pieces: Piece[] = setup.pieces
     ? setup.pieces.map(({ color, type, square, special }) => ({ id: square, home: square, square, type, color, special }))
-    : PLAYERS.flatMap((color) => Array.from({ length: 16 }, (_, pos) => {
+    : (setup.players ?? THREE_PLAYERS).flatMap((color) => Array.from({ length: 16 }, (_, pos) => {
       const square = homeSquare(color, pos % 8, pos < 8 ? 0 : 1)
       const type = pos < 8 ? BACK[pos] : 'p'
       const kind = specials[square]
       const special = kind && PIECES[kind].class === type ? kind : undefined
       return { id: square, home: square, square, type, color, special } as Piece
     }))
-  const castling = setup.castling ?? PLAYERS.flatMap((c) => [c + 'K', c + 'Q'])
   const active = PLAYERS.filter((c) => pieces.some((p) => p.color === c && p.type === 'k'))
+  const castling = setup.castling ?? active.flatMap((c) => [c + 'K', c + 'Q'])
   return { pieces, turn: setup.turn ?? 'r', castling, half: 0, ply: 0, effects: [], events: [], active: [...active], out: [], justOut: [] }
 }
 
@@ -39,7 +39,7 @@ const clone = (s: State): State => ({
   castling: [...s.castling], active: [...s.active], out: [...s.out], events: [], justOut: [],
 })
 const isStoneWall = (a: Action): a is StoneWallAction => 'stoneWall' in a
-const isResign = (a: Action): a is { resign: true } => 'resign' in a
+const isResign = (a: Action): a is { resign: true; player?: Player } => 'resign' in a
 function wallSquares(center: Square): Square[] {
   const squares: Square[] = []
   for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
@@ -256,31 +256,40 @@ function notation(s: State, a: Play, n: State, guarded: boolean, captured: Piece
 
 interface Run { s: State; history: HistoryItem[]; captured: Snapshot['captured']; lastMove: Snapshot['lastMove']; affected: Square[] }
 const replays = new WeakMap<Action[], { n: number; setup?: Setup; out: Run }>()
-let latest: { actions: Action[]; setup?: Setup; out: Run } | undefined
+// Last result per setup object, so several games (rooms) can each continue from where they were.
+const NO_SETUP: Setup = {}
+const recent = new WeakMap<Setup, { actions: Action[]; out: Run }>()
 /** The game is the action list replayed from the start. A list that only grew by a few actions continues from the last result. */
 function replay(actions: Action[], setup?: Setup): Run {
+  const key = setup ?? NO_SETUP
   const hit = replays.get(actions)
   if (hit && hit.setup === setup && hit.n === actions.length) return hit.out
-  const resume = latest && latest.setup === setup && latest.actions.length <= actions.length
+  const latest = recent.get(key)
+  const resume = latest && latest.actions.length <= actions.length
     && latest.actions.every((a, i) => a === actions[i]) ? latest : undefined
   const out = replayFrom(actions.slice(resume ? resume.actions.length : 0), setup, resume?.out)
   replays.set(actions, { n: actions.length, setup, out })
-  latest = { actions: actions.slice(), setup, out }
+  recent.set(key, { actions: actions.slice(), out })
   return out
 }
 
 function replayFrom(actions: Action[], setup?: Setup, from?: Run): Run {
   let s = from?.s ?? create(setup)
   const history: HistoryItem[] = [...(from?.history ?? [])]
-  const captured: Snapshot['captured'] = from ? { r: [...from.captured.r], b: [...from.captured.b], y: [...from.captured.y] } : { r: [], b: [], y: [] }
+  const captured: Snapshot['captured'] = from
+    ? { r: [...from.captured.r], b: [...from.captured.b], y: [...from.captured.y], g: [...from.captured.g] }
+    : { r: [], b: [], y: [], g: [] }
   let lastMove = from?.lastMove, affected = from?.affected ?? []
   for (const a of actions) {
     if (s.active.length <= 1) throw new Error('The game is over')
     const mover = s.turn
     if (isResign(a)) {
+      const who = a.player ?? mover
+      if (!s.active.includes(who)) throw new Error('That player is not in the game')
       const next = clone(s)
-      leave(next, 'resignation')
-      history.push({ color: mover, text: 'resigns' })
+      if (who === mover) leave(next, 'resignation')
+      else eliminate(next, who, 'resignation')
+      history.push({ color: who, text: 'resigns' })
       s = next
       affected = []; lastMove = undefined
       continue
@@ -309,10 +318,11 @@ export function snapshot(actions: Action[], setup?: Setup): Snapshot {
   const material = s.pieces.some((p) => p.type !== 'k')
   const result: Result | undefined = s.active.length === 1 ? { winner: s.active[0], reason: 'last player standing' }
     : !material ? { winner: null, reason: 'insufficient material' }
-      : s.half >= 150 ? { winner: null, reason: 'no progress' } : undefined
+      : s.half >= 50 * s.active.length ? { winner: null, reason: 'no progress' } : undefined
   const checked = kings.filter((k) => inCheck(s, k.color)).map((k) => k.color)
   return {
-    ...rest, pieces: s.pieces, turn: s.turn, effects: s.effects, events: s.events, active: s.active, out: s.out, justOut: s.justOut,
+    ...rest, seats: PLAYERS.filter((c) => s.active.includes(c) || s.out.some((o) => o.color === c)),
+    pieces: s.pieces, turn: s.turn, effects: s.effects, events: s.events, active: s.active, out: s.out, justOut: s.justOut,
     inCheck: checked.includes(s.turn), checked, result,
   }
 }

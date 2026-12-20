@@ -1,10 +1,12 @@
 // The board: a 14×14 cross (the four 3×3 corners are cut off). Files a–n, ranks 1–14.
-// Each army is the standard army rotated about the centre: red at the bottom, blue on the left, yellow at the top.
+// Each army is the standard army rotated about the centre: red at the bottom, blue on the left, yellow at the top,
+// green on the right (only in four-player games).
 import type { Player, Square } from './types'
 
 export const SIZE = 14
 export const FILES = 'abcdefghijklmn'
-export const PLAYERS: readonly Player[] = ['r', 'b', 'y']
+export const PLAYERS: readonly Player[] = ['r', 'b', 'y', 'g']
+export const THREE_PLAYERS: readonly Player[] = ['r', 'b', 'y']
 /** A pawn promotes on its 11th rank (counted from its own back rank). */
 export const PROMOTION_RANK = 10
 
@@ -31,6 +33,7 @@ const FRAME: Record<Player, { o: number[]; f: number[]; d: number[] }> = {
   r: { o: [3, 0], f: [1, 0], d: [0, 1] },
   b: { o: [0, 10], f: [0, -1], d: [1, 0] },
   y: { o: [10, 13], f: [-1, 0], d: [0, -1] },
+  g: { o: [13, 3], f: [0, 1], d: [-1, 0] },
 }
 export const forwardOf = (c: Player) => FRAME[c].d
 export const rightOf = (c: Player) => FRAME[c].f

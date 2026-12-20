@@ -9,7 +9,7 @@ const online = Boolean(import.meta.env.VITE_MULTIPLAYER_URL)
 const pieces = [['teleporter', 'Teleporter'], ['guardian', 'Guardian'], ['dragon', 'Dragon'], ['phoenix', 'Phoenix'], ['wizard', 'Wizard'], ['ice_mage', 'Ice Mage'], ['Sacrificateur', 'Dark Rook']] as const
 const TILES = [
   ['/collection', '🃏', 'tile.collection'], ['/armies', '🛡️', 'tile.armies'], ['/arcade', '✨', 'tile.arcade'], ['/play', '♟️', 'tile.play'], ['/settings', '⚙️', 'tile.settings'],
-  ['/puzzles', '🧩', 'tile.puzzles'], ['/shop', '🛒', 'tile.shop'], ['/missions', '📜', 'tile.missions'], ['/leaderboard', '🏆', 'tile.leaderboard'],
+  ['/shop', '🛒', 'tile.shop'], ['/missions', '📜', 'tile.missions'], ['/leaderboard', '🏆', 'tile.leaderboard'],
 ] as const
 
 export function HomePage() {
@@ -43,6 +43,7 @@ export function HomePage() {
           <Link to={play} className="btn-game text-center">{t('mode.casual')}</Link>
           <Link to={play} className="btn-game text-center">{t('mode.ranked')}</Link>
           <Link to="/three" className="btn-game col-span-2 text-center">🔺 {t('home.threePlayer')}</Link>
+          {session && online && <Link to="/rooms" className="btn-game col-span-2 text-center">🌐 {t('home.rooms')}</Link>}
         </div>
       </section>
 

@@ -6,8 +6,8 @@ import type { Kind, Player, Setup, Square } from './types'
 
 export const slotSquare3 = (color: Player, pos: number): Square => homeSquare(color, pos % 8, pos < 8 ? 0 : 1)
 
-export function armiesToSetup3(armies: Record<Player, string[]>): Setup {
+export function armiesToSetup3(armies: Partial<Record<Player, string[]>>, players?: Player[]): Setup {
   const specials: Record<Square, Kind> = {}
-  for (const color of PLAYERS) armies[color].forEach((id, pos) => { if (id in PIECES) specials[slotSquare3(color, pos)] = id as Kind })
-  return { specials }
+  for (const color of PLAYERS) armies[color]?.forEach((id, pos) => { if (id in PIECES) specials[slotSquare3(color, pos)] = id as Kind })
+  return players ? { specials, players } : { specials }
 }
