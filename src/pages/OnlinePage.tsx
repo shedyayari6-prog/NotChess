@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { useNavigate } from 'react-router'
 import { BotMatch } from '../components/BotMatch'
 import { classicArmy } from '../army/rules'
 import { PlayerBar } from '../components/ui/PlayerBar'
@@ -34,12 +34,20 @@ export function OnlinePage() {
   return <Lobby {...online} playBot={setBotArmy} />
 }
 
+const MODES = ['ranked', 'casual', 'bot', 'four'] as const
+type Mode = typeof MODES[number]
+
 function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof useOnline> & { playBot: (army: string[]) => void }) {
   const { t, tx } = useI18n()
   const [armies, setArmies] = useState<Army[]>([])
   const [armyId, setArmyId] = useState('classic')
   const [tc, setTc] = useState<TimeControl>('10+5')
   const [code, setCode] = useState('')
+  const navigate = useNavigate()
+  const [mode, setMode] = useState<Mode>()
+  const [picking, setPicking] = useState(false)
+  const [draft, setDraft] = useState<Mode>()
+  const [seconds, setSeconds] = useState(0)
   useEffect(() => { listArmies().then((a) => { setArmies(a); const d = a.find((x) => x.is_default); if (d) setArmyId(d.id) }, () => undefined) }, [])
   const classic = armyId === 'classic'
   const base = { classic, tc, armyId: classic ? undefined : armyId }
@@ -65,6 +73,37 @@ function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof
     const timer = window.setTimeout(() => startBotRef.current(), BOT_AFTER_MS)
     return () => window.clearTimeout(timer)
   }, [searching])
+  const waiting = queued || searching
+  useEffect(() => {
+    setSeconds(0)
+    if (!waiting) return
+    const timer = window.setInterval(() => setSeconds((n) => n + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [waiting])
+  const names: Record<Mode, string> = { ranked: t('mode.ranked'), casual: t('mode.casual'), bot: t('bot.play'), four: '1 vs 3 bots' }
+  const art = (m: Mode) => <img src={`/assets/ui/modes/${m}-card.webp`} alt={names[m]} />
+  const canPlay = !!mode && !waiting && !room && (mode !== 'ranked' || status === 'open')
+  const play = () => {
+    if (mode === 'ranked') send({ t: 'queue', mode: 'ranked', ...base })
+    else if (mode === 'casual') setSearching(true)
+    else if (mode === 'bot') startBot()
+    else if (mode === 'four') navigate('/four')
+  }
+  const openPicker = () => { setDraft(mode); setPicking(true) }
+  if (picking) return (
+    <div className="mx-auto max-w-2xl space-y-4">
+      <h1 className="font-display text-3xl text-gold">{t('lobby.choose')}</h1>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {MODES.map((m) => (
+          <button key={m} type="button" className="mode-tile" aria-pressed={draft === m} onClick={() => setDraft(m)}>{art(m)}</button>
+        ))}
+      </div>
+      <div className="flex justify-end gap-3">
+        <Button onClick={() => setPicking(false)}>{t('common.cancel')}</Button>
+        <Button variant="gold" disabled={!draft} onClick={() => { setMode(draft); setPicking(false) }}>{t('lobby.continue')}</Button>
+      </div>
+    </div>
+  )
   return (
     <div className="mx-auto max-w-2xl space-y-4">
       <div className="flex items-center justify-between gap-3">
@@ -85,9 +124,11 @@ function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof
           </select>
         </label>
       </div>
-      {(queued || searching) && (
-        <div className="panel flex items-center justify-between gap-3 p-3">
-          <div><p role="status" className="animate-pulse font-bold text-gold">{t('online.searching')}</p>{searching && <p className="text-sm">{t('bot.soon')}</p>}</div>
+      {waiting && (
+        <div className="panel flex flex-col items-center gap-3 p-6 text-center">
+          <div className="radar"><span key={seconds} className="radar-count" dir="ltr">{fmt(seconds * 1000)}</span></div>
+          <p role="status" className="font-bold text-gold">{t('online.searching')}</p>
+          {searching && <p className="text-sm">{t('bot.soon')}</p>}
           <Button onClick={cancel}>{t('common.cancel')}</Button>
         </div>
       )}
@@ -97,20 +138,17 @@ function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof
           <Button onClick={() => send({ t: 'cancel' })}>{t('online.closeRoom')}</Button>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <button type="button" className="mode-tile" disabled={!ready} onClick={() => send({ t: 'queue', mode: 'ranked', ...base })}>
-          <img src="/assets/ui/modes/ranked.webp" alt={t('mode.ranked')} />
-        </button>
-        <button type="button" className="mode-tile" disabled={queued || searching || !!room} onClick={() => setSearching(true)}>
-          <img src="/assets/ui/modes/casual.webp" alt={t('mode.casual')} />
-        </button>
-        <button type="button" className="mode-tile mode-wide" disabled={!!room} onClick={startBot}>
-          <img src="/assets/ui/modes/bot.webp" alt={t('bot.play')} />
-        </button>
-        <Link className="mode-tile mode-wide" to="/four">
-          <img src="/assets/ui/modes/four.webp" alt="1 vs 3 bots" />
-        </Link>
-      </div>
+      {!waiting && (
+        <div className="space-y-4">
+          <button type="button" className="mode-tile mode-current" disabled={!!room} onClick={openPicker}>
+            {mode ? art(mode) : <span className="font-display text-3xl text-gold">{t('lobby.choose')}</span>}
+          </button>
+          <div className="flex justify-center gap-3">
+            <Button disabled={!!room} onClick={openPicker}>{mode ? t('lobby.change') : t('lobby.choose')}</Button>
+            <Button variant="gold" disabled={!canPlay} onClick={play}>{t('lobby.play')}</Button>
+          </div>
+        </div>
+      )}
       <section className="panel flex flex-wrap items-center justify-between gap-3 p-3">
         <Button disabled={!ready} onClick={() => send({ t: 'room.create', ...base })}>{t('online.createRoom')}</Button>
         <span className="flex gap-2">

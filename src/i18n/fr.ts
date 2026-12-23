@@ -227,6 +227,10 @@ export const fr: Record<Key, Entry> = {
   'event.phoenixLost': 'Le Phénix est perdu : il ne peut pas revenir en {square}.',
 
   'bot.play': 'Jouer contre le bot', 'bot.name': 'Bot', 'bot.thinking': 'Le bot réfléchit…', 'bot.unrated': 'Partie d’entraînement : sans pendule, classement ni récompenses.', 'bot.soon': 'Si personne ne vient dans les 10 secondes, vous jouerez contre le bot.',
+  'lobby.choose': 'Choisir un mode',
+  'lobby.change': 'Changer de mode',
+  'lobby.play': 'Jouer',
+  'lobby.continue': 'Continuer',
   'online.title': 'En ligne',
   'online.notConfigured': 'Le jeu en ligne n’est pas configuré. Définissez VITE_MULTIPLAYER_URL.',
   'online.connected': 'Connecté', 'online.connecting': 'Connexion…', 'online.disconnected': 'Déconnecté. Nouvelle tentative…',
