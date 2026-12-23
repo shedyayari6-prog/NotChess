@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { FourPage } from './FourPage'
 import { BotMatch } from '../components/BotMatch'
 import { classicArmy } from '../army/rules'
 import { PlayerBar } from '../components/ui/PlayerBar'
@@ -27,23 +27,24 @@ export function OnlinePage() {
   token.current = session?.access_token
   const online = useOnline(useCallback(() => token.current, []))
   const [botArmy, setBotArmy] = useState<string[]>()
+  const [fourArmy, setFourArmy] = useState<string[]>()
   // A real match always wins, e.g. an opponent who arrived just as the queue was cancelled.
   useEffect(() => { if (online.match) setBotArmy(undefined) }, [online.match])
   if (online.match) return <Match match={online.match} send={online.send} leave={online.leave} status={online.status} error={online.error} />
+  if (fourArmy) return <FourPage army={fourArmy} leave={() => setFourArmy(undefined)} />
   if (botArmy) return <BotMatch army={botArmy} leave={() => setBotArmy(undefined)} />
-  return <Lobby {...online} playBot={setBotArmy} />
+  return <Lobby {...online} playBot={setBotArmy} playFour={setFourArmy} />
 }
 
 const MODES = ['ranked', 'casual', 'bot', 'four'] as const
 type Mode = typeof MODES[number]
 
-function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof useOnline> & { playBot: (army: string[]) => void }) {
+function Lobby({ status, queued, room, error, send, playBot, playFour }: ReturnType<typeof useOnline> & { playBot: (army: string[]) => void; playFour: (army: string[]) => void }) {
   const { t, tx } = useI18n()
   const [armies, setArmies] = useState<Army[]>([])
   const [armyId, setArmyId] = useState('classic')
   const [tc, setTc] = useState<TimeControl>('10+5')
   const [code, setCode] = useState('')
-  const navigate = useNavigate()
   const [mode, setMode] = useState<Mode>()
   const [picking, setPicking] = useState(false)
   const [draft, setDraft] = useState<Mode>()
@@ -87,7 +88,7 @@ function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof
     if (mode === 'ranked') send({ t: 'queue', mode: 'ranked', ...base })
     else if (mode === 'casual') setSearching(true)
     else if (mode === 'bot') startBot()
-    else if (mode === 'four') navigate('/four')
+    else if (mode === 'four') playFour(armies.find((a) => a.id === armyId)?.slots ?? classicArmy())
   }
   const openPicker = () => { setDraft(mode); setPicking(true) }
   if (picking) return (
