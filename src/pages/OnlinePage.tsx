@@ -66,37 +66,58 @@ function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof
     return () => window.clearTimeout(timer)
   }, [searching])
   return (
-    <div className="panel mx-auto max-w-md space-y-3 p-4">
-      <h1 className="font-display text-3xl text-gold">{t('online.title')}</h1>
-      <p role="status">{!MULTIPLAYER_URL ? t('online.notConfigured') : status === 'open' ? t('online.connected') : status === 'connecting' ? t('online.connecting') : t('online.disconnected')}</p>
+    <div className="mx-auto max-w-2xl space-y-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="font-display text-3xl text-gold">{t('nav.battle')}</h1>
+        <p role="status" className="lobby-status" data-state={MULTIPLAYER_URL ? status : 'closed'}>{!MULTIPLAYER_URL ? t('online.notConfigured') : status === 'open' ? t('online.connected') : status === 'connecting' ? t('online.connecting') : t('online.disconnected')}</p>
+      </div>
       {error && <p role="alert" className="text-red-400">{tx(error)}</p>}
-      <label className="block">{t('online.army')}{' '}
-        <select value={armyId} onChange={(e) => setArmyId(e.target.value)} className="input-game p-2">
-          <option value="classic">{t('online.classic')}</option>
-          {armies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-        </select>
-      </label>
-      <label className="block">{t('online.time')}{' '}
-        <select value={tc} onChange={(e) => setTc(e.target.value as TimeControl)} className="input-game p-2">
-          {Object.keys(TIME_CONTROLS).map((k) => <option key={k} value={k}>{k}</option>)}
-        </select>
-      </label>
-      {(queued || searching) && <><p role="status">{t('online.searching')}</p>{searching && <p className="text-sm">{t('bot.soon')}</p>}<Button onClick={cancel}>{t('common.cancel')}</Button></>}
-      {room && <><p role="status">{t('online.roomCode')} <strong dir="ltr" className="text-2xl text-gold">{room}</strong>. {t('online.waiting')}</p><Button onClick={() => send({ t: 'cancel' })}>{t('online.closeRoom')}</Button></>}
-      {!queued && !searching && !room && status !== 'open' && <Button variant="gold" onClick={() => setSearching(true)}>{t('mode.casual')}</Button>}
-      <Link className="panel px-3 py-2 text-center" to="/four">4 players vs bots</Link>
-      {!room && <Button onClick={startBot}>{t('bot.play')}</Button>}
-      {ready && (
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="gold" onClick={() => setSearching(true)}>{t('mode.casual')}</Button>
-          <Button onClick={() => send({ t: 'queue', mode: 'ranked', ...base })}>{t('mode.ranked')}</Button>
-          <Button onClick={() => send({ t: 'room.create', ...base })}>{t('online.createRoom')}</Button>
-          <span className="flex gap-1">
-            <input aria-label={t('online.roomCodeLabel')} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} className="w-24 rounded border border-purple-dark bg-bg p-2 uppercase" />
-            <Button disabled={code.length < 6} onClick={() => send({ t: 'room.join', code, armyId: base.armyId })}>{t('online.join')}</Button>
-          </span>
+      <div className="grid grid-cols-2 gap-3">
+        <label className="block text-sm font-bold">{t('online.army')}
+          <select value={armyId} onChange={(e) => setArmyId(e.target.value)} className="input-game mt-1 block w-full p-2">
+            <option value="classic">{t('online.classic')}</option>
+            {armies.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+        </label>
+        <label className="block text-sm font-bold">{t('online.time')}
+          <select value={tc} onChange={(e) => setTc(e.target.value as TimeControl)} className="input-game mt-1 block w-full p-2">
+            {Object.keys(TIME_CONTROLS).map((k) => <option key={k} value={k}>{k}</option>)}
+          </select>
+        </label>
+      </div>
+      {(queued || searching) && (
+        <div className="panel flex items-center justify-between gap-3 p-3">
+          <div><p role="status" className="animate-pulse font-bold text-gold">{t('online.searching')}</p>{searching && <p className="text-sm">{t('bot.soon')}</p>}</div>
+          <Button onClick={cancel}>{t('common.cancel')}</Button>
         </div>
       )}
+      {room && (
+        <div className="panel flex items-center justify-between gap-3 p-3">
+          <p role="status">{t('online.roomCode')} <strong dir="ltr" className="text-2xl text-gold">{room}</strong>. {t('online.waiting')}</p>
+          <Button onClick={() => send({ t: 'cancel' })}>{t('online.closeRoom')}</Button>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <button type="button" className="mode-tile" disabled={!ready} onClick={() => send({ t: 'queue', mode: 'ranked', ...base })}>
+          <img src="/assets/ui/modes/ranked.webp" alt={t('mode.ranked')} />
+        </button>
+        <button type="button" className="mode-tile" disabled={queued || searching || !!room} onClick={() => setSearching(true)}>
+          <img src="/assets/ui/modes/casual.webp" alt={t('mode.casual')} />
+        </button>
+        <button type="button" className="mode-tile mode-wide" disabled={!!room} onClick={startBot}>
+          <img src="/assets/ui/modes/bot.webp" alt={t('bot.play')} />
+        </button>
+        <Link className="mode-tile mode-wide" to="/four">
+          <img src="/assets/ui/modes/four.webp" alt="1 vs 3 bots" />
+        </Link>
+      </div>
+      <section className="panel flex flex-wrap items-center justify-between gap-3 p-3">
+        <Button disabled={!ready} onClick={() => send({ t: 'room.create', ...base })}>{t('online.createRoom')}</Button>
+        <span className="flex gap-2">
+          <input aria-label={t('online.roomCodeLabel')} placeholder={t('online.roomCodeLabel')} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} className="w-32 rounded-xl border border-purple-dark bg-bg p-2 uppercase" />
+          <Button disabled={!ready || code.length < 6} onClick={() => send({ t: 'room.join', code, armyId: base.armyId })}>{t('online.join')}</Button>
+        </span>
+      </section>
     </div>
   )
 }
