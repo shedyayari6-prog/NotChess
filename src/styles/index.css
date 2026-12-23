@@ -474,3 +474,31 @@ a.tile:hover { transform: translateY(-3px); }
 @keyframes special-glow { 50% { box-shadow: inset 0 0 0 2px var(--glow), inset 0 0 24px var(--glow), 0 0 10px var(--glow); } }
 .sq-last3 { outline: 3px solid #fde047; outline-offset: -3px; }
 @media (prefers-reduced-motion: reduce) { .sq-glow { animation: none; } }
+
+/* ---------- Battle mode tiles ---------- */
+.mode-tile { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 2; overflow: hidden; border-radius: 1rem; border: 3px solid #6d3bb3; background: #1c1630; cursor: pointer;
+  box-shadow: 0 6px 0 rgba(0,0,0,.45); transition: transform .18s, border-color .18s, box-shadow .18s; }
+.mode-tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s; }
+.mode-tile::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(110deg, transparent 40%, rgba(255,255,255,.35) 50%, transparent 60%) 150% 0 / 250% 100% no-repeat; }
+.mode-tile:hover:not(:disabled), .mode-tile:focus-visible { transform: translateY(-4px) scale(1.02); border-color: #c084fc; box-shadow: 0 10px 28px rgba(147,51,234,.65); }
+.mode-tile:hover:not(:disabled) img { transform: scale(1.07); }
+.mode-tile:hover:not(:disabled)::after { background-position: -50% 0; transition: background-position .6s; }
+.mode-tile[aria-pressed='true'] { border-color: var(--color-gold); animation: mode-pick .3s ease-out; box-shadow: 0 0 0 3px var(--color-gold), 0 0 30px rgba(250,204,21,.7); }
+.mode-tile:disabled { filter: grayscale(.8) brightness(.55); cursor: default; }
+.mode-current { max-width: 34rem; margin-inline: auto; }
+@keyframes mode-pick { 50% { transform: scale(1.06); } }
+.radar { position: relative; display: grid; place-items: center; width: 9rem; height: 9rem; border-radius: 50%; border: 3px solid #6d3bb3; }
+.radar::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(transparent 60%, rgba(250,204,21,.55)); animation: radar-spin 1.4s linear infinite; }
+.radar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--color-gold); animation: burst 1.6s ease-out infinite; }
+.radar-count { position: relative; font-size: 2.25rem; font-weight: 800; animation: pop-in .3s ease-out; }
+@keyframes radar-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .mode-tile, .mode-tile img, .mode-tile::after, .radar::before, .radar::after, .radar-count { animation: none !important; transition: none !important; } .radar::after { display: none; } }
+.lobby-status { font-size: .875rem; }
+.lobby-status::before { content: ''; display: inline-block; width: .6rem; height: .6rem; margin-inline-end: .4rem; border-radius: 50%; background: #f87171; }
+.lobby-status[data-state='open']::before { background: #4ade80; }
+.lobby-status[data-state='connecting']::before { background: var(--color-gold); }
+
+/* Hovered card grows above the others; the selected one keeps a gold outline, hovered or not. */
+.mode-tile:hover:not(:disabled), .mode-tile:focus-visible { z-index: 2; transform: scale(1.1); }
+.mode-grid:has(.mode-tile:hover) .mode-tile:not(:hover, [aria-pressed='true']) { transform: scale(.94); filter: brightness(.6); }
+.mode-tile[aria-pressed='true'] { outline: 5px solid var(--color-gold); outline-offset: 3px; border-color: var(--color-gold); box-shadow: 0 0 34px rgba(250,204,21,.8); }
