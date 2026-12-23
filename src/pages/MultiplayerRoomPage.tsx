@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../components/Button'
+import { RoomChat } from '../components/RoomChat'
 import { GameView } from '../components/three/GameView'
 import type { Action, Player } from '../engine3/types'
 import { useAuth } from '../hooks/useAuth'
@@ -105,6 +106,7 @@ function RoomGame({ room, send, error, status }: { room: RoomView; send: (m: Cli
     <>
       {status !== 'open' && <p role="alert" className="mb-2">{t('online.connectionLost')}</p>}
       <GameView game={game} names={names} presence={presence} turnSecondsLeft={left} error={error} onLeave={() => send({ t: 'mp.leave' })} />
+      {room.you && <RoomChat key={room.code} code={room.code} you={room.you} names={names} />}
     </>
   )
 }
