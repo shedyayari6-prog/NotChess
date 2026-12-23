@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { BotMatch } from '../components/BotMatch'
 import { classicArmy } from '../army/rules'
 import { PlayerBar } from '../components/ui/PlayerBar'
@@ -83,6 +84,7 @@ function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof
       {(queued || searching) && <><p role="status">{t('online.searching')}</p>{searching && <p className="text-sm">{t('bot.soon')}</p>}<Button onClick={cancel}>{t('common.cancel')}</Button></>}
       {room && <><p role="status">{t('online.roomCode')} <strong dir="ltr" className="text-2xl text-gold">{room}</strong>. {t('online.waiting')}</p><Button onClick={() => send({ t: 'cancel' })}>{t('online.closeRoom')}</Button></>}
       {!queued && !searching && !room && status !== 'open' && <Button variant="gold" onClick={() => setSearching(true)}>{t('mode.casual')}</Button>}
+      <Link className="panel px-3 py-2 text-center" to="/four">4 players vs bots</Link>
       {!room && <Button onClick={startBot}>{t('bot.play')}</Button>}
       {ready && (
         <div className="grid grid-cols-2 gap-2">

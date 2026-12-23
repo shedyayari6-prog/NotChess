@@ -15,6 +15,7 @@ const CollectionPage = page(() => import('./pages/CollectionPage'), 'CollectionP
 const LeaderboardPage = page(() => import('./pages/LeaderboardPage'), 'LeaderboardPage')
 const MissionsPage = page(() => import('./pages/MissionsPage'), 'MissionsPage')
 const NotPawnPassPage = page(() => import('./pages/NotPawnPassPage'), 'NotPawnPassPage')
+const FourPage = page(() => import('./pages/FourPage'), 'FourPage')
 const OnlinePage = page(() => import('./pages/OnlinePage'), 'OnlinePage')
 const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
 const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage')
@@ -61,6 +62,7 @@ export function App() {
         <Route path="/three" element={<ThreePlayerPage />} />
         <Route path="/puzzles" element={<PuzzlesPage />} />
         <Route path="/puzzles/:piece" element={<PuzzlePage />} />
+        <Route path="/four" element={<FourPage />} />
         <Route path="/online" element={<Account guarded><OnlinePage /></Account>} />
         <Route path="/armies" element={<Account guarded><ArmiesPage /></Account>} />
         <Route path="/armies/new" element={<Account guarded><ArmyBuilderPage key="new" /></Account>} />
