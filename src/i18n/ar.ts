@@ -237,6 +237,7 @@ export const ar: Record<Key, Entry> = {
   'event.phoenixRose': 'نهضت العنقاء من جديد في {square}.',
   'event.phoenixLost': 'فُقدت العنقاء: لا يمكنها العودة إلى {square}.',
 
+  'bot.play': 'العب ضد الروبوت', 'bot.name': 'الروبوت', 'bot.thinking': 'الروبوت يفكّر…', 'bot.unrated': 'مباراة تدريبية: بلا ساعة ولا تصنيف ولا مكافآت.', 'bot.soon': 'إذا لم ينضم أحد خلال 20 ثانية، ستلعب ضد الروبوت.',
   'online.title': 'عبر الإنترنت',
   'online.notConfigured': 'اللعب عبر الإنترنت غير مُهيّأ. عيّن VITE_MULTIPLAYER_URL.',
   'online.connected': 'متصل', 'online.connecting': 'جارٍ الاتصال…', 'online.disconnected': 'انقطع الاتصال. جارٍ إعادة المحاولة…',

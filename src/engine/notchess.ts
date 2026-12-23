@@ -327,3 +327,24 @@ export function legalActions(actions: Action[], setup?: Setup): Action[] {
     return [...movesFrom(s, sq), ...abilitiesFrom(s, sq), ...(wall ? [wall] : [])]
   })
 }
+
+// --- Search support (bots): walk positions without replaying the whole game at every step. ---
+export type Position = State
+export const positionOf = (actions: Action[], setup?: Setup): Position => replay(actions, setup).s
+export const positionInCheck = (s: Position) => inCheck(s, s.turn)
+
+/** Every legal action for the side to move in a position. */
+export function actionsIn(s: Position): Action[] {
+  const squares = [...new Set(s.pieces.filter((p) => p.color === s.turn).map((p) => p.square))]
+  return squares.flatMap((sq) => {
+    const wall = stoneWallFrom(s, sq)
+    return [...movesFrom(s, sq), ...abilitiesFrom(s, sq), ...(wall ? [wall] : [])]
+  })
+}
+
+/** The position after a legal action. The given position is not changed. */
+export function play(s: Position, a: Action): Position {
+  const { n } = execute(s, a)
+  endTurn(n)
+  return n
+}

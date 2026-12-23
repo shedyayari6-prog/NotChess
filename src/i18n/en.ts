@@ -228,6 +228,7 @@ export const en = {
   'event.phoenixRose': 'Phoenix rose again on {square}.',
   'event.phoenixLost': 'Phoenix is lost: it cannot return to {square}.',
 
+  'bot.play': 'Play vs bot', 'bot.name': 'Bot', 'bot.thinking': 'The bot is thinking…', 'bot.unrated': 'Practice game: no clock, rating or rewards.', 'bot.soon': 'If nobody joins within 20 seconds, you will play the bot.',
   'online.title': 'Online',
   'online.notConfigured': 'Online play is not configured. Set VITE_MULTIPLAYER_URL.',
   'online.connected': 'Connected', 'online.connecting': 'Connecting…', 'online.disconnected': 'Disconnected. Retrying…',

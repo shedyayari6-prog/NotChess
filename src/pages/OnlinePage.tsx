@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { BotMatch } from '../components/BotMatch'
+import { classicArmy } from '../army/rules'
 import { PlayerBar } from '../components/ui/PlayerBar'
 import { Button } from '../components/Button'
 import { Dialog } from '../components/Dialog'
@@ -14,21 +16,24 @@ import { MULTIPLAYER_URL, useOnline } from '../hooks/useOnline'
 import { TIME_CONTROLS, type ClientMessage, type MatchView, type TimeControl } from '../online/protocol'
 import { listArmies, type Army } from '../services/armies'
 
+const BOT_AFTER_MS = 20_000 // casual queue wait before the bot steps in
+
 const fmt = (ms: number) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
 export function OnlinePage() {
   const { session } = useAuth()
-  const { t } = useI18n()
   const token = useRef(session?.access_token)
   token.current = session?.access_token
   const online = useOnline(useCallback(() => token.current, []))
-  if (!MULTIPLAYER_URL) return <p role="alert">{t('online.notConfigured')}</p>
-  return online.match
-    ? <Match match={online.match} send={online.send} leave={online.leave} status={online.status} error={online.error} />
-    : <Lobby {...online} />
+  const [botArmy, setBotArmy] = useState<string[]>()
+  // A real match always wins, e.g. an opponent who arrived just as the queue was cancelled.
+  useEffect(() => { if (online.match) setBotArmy(undefined) }, [online.match])
+  if (online.match) return <Match match={online.match} send={online.send} leave={online.leave} status={online.status} error={online.error} />
+  if (botArmy) return <BotMatch army={botArmy} leave={() => setBotArmy(undefined)} />
+  return <Lobby {...online} playBot={setBotArmy} />
 }
 
-function Lobby({ status, queued, room, error, send }: ReturnType<typeof useOnline>) {
+function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof useOnline> & { playBot: (army: string[]) => void }) {
   const { t, tx } = useI18n()
   const [armies, setArmies] = useState<Army[]>([])
   const [armyId, setArmyId] = useState('classic')
@@ -38,10 +43,24 @@ function Lobby({ status, queued, room, error, send }: ReturnType<typeof useOnlin
   const classic = armyId === 'classic'
   const base = { classic, tc, armyId: classic ? undefined : armyId }
   const ready = status === 'open' && !queued && !room
+  const [mode, setMode] = useState<'casual' | 'ranked'>('casual')
+  const queue = (m: 'casual' | 'ranked') => { setMode(m); send({ t: 'queue', mode: m, ...base }) }
+  const startBot = () => {
+    if (queued) send({ t: 'cancel' })
+    playBot(armies.find((a) => a.id === armyId)?.slots ?? classicArmy())
+  }
+  // Ranked players keep waiting unless they choose the bot themselves.
+  const startBotRef = useRef(startBot)
+  startBotRef.current = startBot
+  useEffect(() => {
+    if (!queued || mode !== 'casual') return
+    const timer = window.setTimeout(() => startBotRef.current(), BOT_AFTER_MS)
+    return () => window.clearTimeout(timer)
+  }, [queued, mode])
   return (
     <div className="panel mx-auto max-w-md space-y-3 p-4">
       <h1 className="font-display text-3xl text-gold">{t('online.title')}</h1>
-      <p role="status">{status === 'open' ? t('online.connected') : status === 'connecting' ? t('online.connecting') : t('online.disconnected')}</p>
+      <p role="status">{!MULTIPLAYER_URL ? t('online.notConfigured') : status === 'open' ? t('online.connected') : status === 'connecting' ? t('online.connecting') : t('online.disconnected')}</p>
       {error && <p role="alert" className="text-red-400">{tx(error)}</p>}
       <label className="block">{t('online.army')}{' '}
         <select value={armyId} onChange={(e) => setArmyId(e.target.value)} className="input-game p-2">
@@ -54,12 +73,13 @@ function Lobby({ status, queued, room, error, send }: ReturnType<typeof useOnlin
           {Object.keys(TIME_CONTROLS).map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
       </label>
-      {queued && <><p role="status">{t('online.searching')}</p><Button onClick={() => send({ t: 'cancel' })}>{t('common.cancel')}</Button></>}
+      {queued && <><p role="status">{t('online.searching')}</p>{mode === 'casual' && <p className="text-sm">{t('bot.soon')}</p>}<Button onClick={() => send({ t: 'cancel' })}>{t('common.cancel')}</Button></>}
       {room && <><p role="status">{t('online.roomCode')} <strong dir="ltr" className="text-2xl text-gold">{room}</strong>. {t('online.waiting')}</p><Button onClick={() => send({ t: 'cancel' })}>{t('online.closeRoom')}</Button></>}
+      {!room && <Button onClick={startBot}>{t('bot.play')}</Button>}
       {ready && (
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="gold" onClick={() => send({ t: 'queue', mode: 'casual', ...base })}>{t('mode.casual')}</Button>
-          <Button onClick={() => send({ t: 'queue', mode: 'ranked', ...base })}>{t('mode.ranked')}</Button>
+          <Button variant="gold" onClick={() => queue('casual')}>{t('mode.casual')}</Button>
+          <Button onClick={() => queue('ranked')}>{t('mode.ranked')}</Button>
           <Button onClick={() => send({ t: 'room.create', ...base })}>{t('online.createRoom')}</Button>
           <span className="flex gap-1">
             <input aria-label={t('online.roomCodeLabel')} dir="ltr" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} className="w-24 rounded border border-purple-dark bg-bg p-2 uppercase" />

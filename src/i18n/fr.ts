@@ -226,6 +226,7 @@ export const fr: Record<Key, Entry> = {
   'event.phoenixRose': 'Le Phénix renaît de ses cendres en {square}.',
   'event.phoenixLost': 'Le Phénix est perdu : il ne peut pas revenir en {square}.',
 
+  'bot.play': 'Jouer contre le bot', 'bot.name': 'Bot', 'bot.thinking': 'Le bot réfléchit…', 'bot.unrated': 'Partie d’entraînement : sans pendule, classement ni récompenses.', 'bot.soon': 'Si personne ne vient dans les 20 secondes, vous jouerez contre le bot.',
   'online.title': 'En ligne',
   'online.notConfigured': 'Le jeu en ligne n’est pas configuré. Définissez VITE_MULTIPLAYER_URL.',
   'online.connected': 'Connecté', 'online.connecting': 'Connexion…', 'online.disconnected': 'Déconnecté. Nouvelle tentative…',
