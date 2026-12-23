@@ -497,3 +497,8 @@ a.tile:hover { transform: translateY(-3px); }
 .lobby-status::before { content: ''; display: inline-block; width: .6rem; height: .6rem; margin-inline-end: .4rem; border-radius: 50%; background: #f87171; }
 .lobby-status[data-state='open']::before { background: #4ade80; }
 .lobby-status[data-state='connecting']::before { background: var(--color-gold); }
+
+/* Hovered card grows above the others; the selected one keeps a gold outline, hovered or not. */
+.mode-tile:hover:not(:disabled), .mode-tile:focus-visible { z-index: 2; transform: scale(1.1); }
+.mode-grid:has(.mode-tile:hover) .mode-tile:not(:hover) { transform: scale(.94); filter: brightness(.6); }
+.mode-tile[aria-pressed='true'] { outline: 5px solid var(--color-gold); outline-offset: 3px; border-color: var(--color-gold); box-shadow: 0 0 34px rgba(250,204,21,.8); }

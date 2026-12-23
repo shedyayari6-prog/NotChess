@@ -93,7 +93,7 @@ function Lobby({ status, queued, room, error, send, playBot }: ReturnType<typeof
   if (picking) return (
     <div className="mx-auto max-w-2xl space-y-4">
       <h1 className="font-display text-3xl text-gold">{t('lobby.choose')}</h1>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="mode-grid grid gap-5 p-3 sm:grid-cols-2">
         {MODES.map((m) => (
           <button key={m} type="button" className="mode-tile" aria-pressed={draft === m} onClick={() => setDraft(m)}>{art(m)}</button>
         ))}
