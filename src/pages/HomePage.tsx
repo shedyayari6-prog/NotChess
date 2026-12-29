@@ -39,7 +39,13 @@ export function HomePage() {
       <section className="grid place-items-center gap-4 py-4 text-center">
         <img src="/assets/logo.png" alt="NotChess" className="float w-72 max-w-[80%] rounded-3xl shadow-[0_0_40px_rgba(147,51,234,.7)]" />
         <Link to={play} className="btn-game btn-gold btn-play">{t('home.play')}</Link>
-        <a href="https://github.com/shedyayari6-prog/NotChess/releases/latest/download/NotChess.apk" className="btn-game w-full max-w-sm text-center">📱 Download for Android</a>
+        <div className="panel w-full max-w-sm space-y-3 p-5">
+          <span className="float block text-5xl" aria-hidden="true">📱</span>
+          <h2 className="font-display text-2xl text-gold">NotChess for Android</h2>
+          <p className="text-sm opacity-80">Take the battle with you.</p>
+          <a href="https://github.com/shedyayari6-prog/NotChess/releases/latest/download/NotChess.apk" className="btn-game btn-gold block text-lg">⬇ Download APK · 91 MB</a>
+          <p className="text-xs opacity-70">Android only. Your phone may ask you to allow installs from your browser.</p>
+        </div>
         <div className="grid w-full max-w-sm grid-cols-2 gap-3">
           <Link to={play} className="btn-game text-center">{t('mode.casual')}</Link>
           <Link to={play} className="btn-game text-center">{t('mode.ranked')}</Link>
