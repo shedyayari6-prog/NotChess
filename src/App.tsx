@@ -17,6 +17,7 @@ const MissionsPage = page(() => import('./pages/MissionsPage'), 'MissionsPage')
 const NotPawnPassPage = page(() => import('./pages/NotPawnPassPage'), 'NotPawnPassPage')
 const FourPage = page(() => import('./pages/FourPage'), 'FourPage')
 const OnlinePage = page(() => import('./pages/OnlinePage'), 'OnlinePage')
+const PrivacyPage = page(() => import('./pages/PrivacyPage'), 'PrivacyPage')
 const ProfilePage = page(() => import('./pages/ProfilePage'), 'ProfilePage')
 const SettingsPage = page(() => import('./pages/SettingsPage'), 'SettingsPage')
 const ShopPage = page(() => import('./pages/ShopPage'), 'ShopPage')
@@ -57,6 +58,7 @@ export function App() {
         <Route path="/missions" element={<Account guarded><MissionsPage /></Account>} />
         <Route path="/pass" element={<Account guarded><NotPawnPassPage /></Account>} />
         <Route path="/leaderboard" element={<Account guarded><LeaderboardPage /></Account>} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/rooms" element={<Account guarded><MultiplayerRoomPage /></Account>} />
         <Route path="/three" element={<ThreePlayerPage />} />

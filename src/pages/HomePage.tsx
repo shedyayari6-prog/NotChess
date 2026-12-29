@@ -65,7 +65,7 @@ export function HomePage() {
         </ul>
       </section>
       <footer className="border-t border-purple-dark pt-4 text-center">
-        <a href="/privacy.html" className="inline-block p-2 text-lg text-gold underline">Privacy policy / Confidentialité</a>
+        <Link to="/privacy" className="inline-block p-2 text-lg text-gold underline">Privacy policy / Confidentialité</Link>
       </footer>
     </div>
   )

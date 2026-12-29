@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../components/Button'
 import { Field } from '../components/Field'
@@ -79,6 +80,7 @@ export function SettingsPage() {
       </section>
       <section className="panel space-y-1 p-4"><h2 className="font-display text-xl">{t('settings.privacy')}</h2>
         <p className="text-sm">{t('settings.privacyText')}</p>
+        <p><Link className="text-sm underline" to="/privacy">Privacy policy / Confidentialité</Link></p>
         <Button onClick={() => { localStorage.removeItem('notchess.settings.v1'); location.reload() }}>{t('settings.reset')}</Button>
       </section>
     </div>
