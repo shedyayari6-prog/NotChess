@@ -43,7 +43,7 @@ export function HomePage() {
           <span className="float block text-5xl" aria-hidden="true">📱</span>
           <h2 className="font-display text-2xl text-gold">NotChess for Android</h2>
           <p className="text-sm opacity-80">Take the battle with you.</p>
-          <a href="https://github.com/shedyayari6-prog/NotChess/releases/latest/download/NotChess.apk" className="btn-game btn-gold block text-lg">⬇ Download APK · 91 MB</a>
+          <a href="/NotChess.apk" download className="btn-game btn-gold block text-lg">⬇ Download APK · 91 MB</a>
           <p className="text-xs opacity-70">Android only. Your phone may ask you to allow installs from your browser.</p>
         </div>
         <div className="grid w-full max-w-sm grid-cols-2 gap-3">
